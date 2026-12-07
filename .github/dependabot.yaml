@@ -1,7 +1,10 @@
 version: 2
 
+# Grouped updates: a dependency goes in the first group it matches, the ones matching no group get their own pull request.
+# Major version updates stay in their own pull request: they may need code changes.
+
 updates:
-  # Maintain dependencies for pip
+  # Maintain dependencies for pip (Poetry: pyproject.toml and poetry.lock, all the Poetry groups included)
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
@@ -9,6 +12,17 @@ updates:
     assignees:
       - "LeMyst"
     open-pull-requests-limit: 10
+    groups:
+      python-packages:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      python-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   # Maintain dependencies for GitHub Actions
   - package-ecosystem: "github-actions"
@@ -19,16 +33,18 @@ updates:
       - "LeMyst"
     open-pull-requests-limit: 10
     groups:
-      # All the steps of github/codeql-action (init, analyze, upload-sarif) must use the same version
+      # All the steps of github/codeql-action (init, analyze, upload-sarif) must use the same version, major updates included:
+      # keep this group before github-actions
       codeql-action:
         patterns:
           - "github/codeql-action*"
-
-#  # Maintain dependencies for documentation
-#  - package-ecosystem: "pip"
-#    directory: "/docs/"
-#    schedule:
-#      interval: "daily"
-#    assignees:
-#      - "LeMyst"
-#    open-pull-requests-limit: 10
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      github-actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
