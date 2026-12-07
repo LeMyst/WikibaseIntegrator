@@ -1531,14 +1531,14 @@ test = ["jupyter-server (>=2.0.0)", "pytest (>=7.0)", "pytest-jupyter[server] (>
 
 [[package]]
 name = "jupyterlab"
-version = "4.6.6"
+version = "4.6.7"
 description = "JupyterLab computational environment"
 optional = false
 python-versions = ">=3.10"
 groups = ["notebooks"]
 files = [
-    {file = "jupyterlab-4.6.6-py3-none-any.whl", hash = "sha256:4261910ccf1ecad6e0b3ca0debe96d4fde9735bfc9707509c125aab850e06b81"},
-    {file = "jupyterlab-4.6.6.tar.gz", hash = "sha256:5f6fbb409158167aeefb5781d6f0b228e24b493cb6e6f1320fb5bc8897acc223"},
+    {file = "jupyterlab-4.6.7-py3-none-any.whl", hash = "sha256:82e0cf5e5b6e84783712a72248439089f8405f3d78ccae02f3a4e38d63584af3"},
+    {file = "jupyterlab-4.6.7.tar.gz", hash = "sha256:59fb3e05fbb1b3ec17f0c87c7bc6123777074b9d1447b60fa094ec67e0e0072f"},
 ]
 
 [package.dependencies]
@@ -3913,4 +3913,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11.5,<4.0.0"
-content-hash = "6a66678af4a48f0d6c15388c681cd3541c2eb207ad9d3ab26d354133ae0f267c"
+content-hash = "dfcbda18ada17536b6e43d3185d9efe25de8e3a864fd1b73f44590865d7a7a2d"

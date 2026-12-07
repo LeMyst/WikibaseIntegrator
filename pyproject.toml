@@ -83,7 +83,7 @@ optional = true
 [tool.poetry.group.notebooks.dependencies]
 jupyter = "*"
 # Force jupyterlab 4.2.5 to have the latest version of notebook
-jupyterlab = "^4.2.5"
+jupyterlab = "^4.6.7"
 # Force nbconvert 7.17.2 to fix a path traversal vulnerability (GHSA-pjvx-prjx-h659)
 nbconvert = ">=7.17.2"
 # Force soupsieve 4.0 (beautifulsoup4) to fix a denial of service in the descendant combinator (GHSA-mmhr-3c5m-f64f)
