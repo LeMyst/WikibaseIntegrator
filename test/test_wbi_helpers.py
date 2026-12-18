@@ -138,43 +138,41 @@ class TestRetryBehaviour:
         assert mediawiki_api_call('POST', mediawiki_api_url=url, max_retries=10, retry_after=60) == {'success': 1}
         assert requests_mock.call_count == 5
 
-    def test_maxlag_waits_follow_the_reported_lag(self, requests_mock, slept):
-        # Each wait follows the lag of its refusal, without growing with the tries and without retry_after (#1247)
+    def test_maxlag_waits_follow_retry_after(self, requests_mock, slept):
+        # The Retry-After delay of each refusal, as Manual:Maxlag_parameter recommends, whatever the lag, without growing with the
+        # tries and without retry_after (#1247)
         url = 'https://lagging.example.org/w/api.php'
-        requests_mock.post(url, [{'json': {'error': {'code': 'maxlag', 'info': 'Waiting for a server', 'lag': lag}}} for lag in (6, 30.6, 6, 6)] + [{'json': {'success': 1}}])
+        requests_mock.post(url, [{'json': {'error': {'code': 'maxlag', 'info': 'Waiting for a server', 'lag': lag}}, 'headers': {'Retry-After': '5'}}
+                                 for lag in (6, 178.6, 30.6, 6)] + [{'json': {'success': 1}}])
 
         assert mediawiki_api_call('POST', mediawiki_api_url=url, max_retries=20, retry_after=1) == {'success': 1}
-        assert slept == [6, 30.6, 6, 6]
+        assert slept == [5, 5, 5, 5]
 
     @pytest.mark.parametrize(('error', 'headers', 'expected'), [
-        ({'lag': 0.2}, {'Retry-After': '5'}, 5),  # Wikimedia: Retry-After is max(maxlag, 5), whatever the lag
+        ({'lag': 178.6}, {'Retry-After': '5'}, 5),  # Wikimedia: Retry-After is max(maxlag, 5), the lag is only logged
         ({'lag': 0.2}, {}, 5),  # 5 seconds without Retry-After
         ({'lag': 3}, {'Retry-After': '10'}, 10),  # The delay asked by the instance
+        ({'lag': 3}, {'Retry-After': '1'}, 5),  # At least 5 seconds
+        ({'lag': 3}, {'Retry-After': 'Wed, 21 Oct 2015 07:28:00 GMT'}, 5),  # Not a number of seconds
         ({}, {}, 5),  # No reported lag
     ])
-    def test_maxlag_minimum_wait(self, requests_mock, slept, error, headers, expected):
+    def test_maxlag_wait(self, requests_mock, slept, error, headers, expected):
         url = 'https://lagging.example.org/w/api.php'
         requests_mock.post(url, [{'json': {'error': {'code': 'maxlag', 'info': 'Waiting for a server', **error}}, 'headers': headers}, {'json': {'success': 1}}])
 
         assert mediawiki_api_call('POST', mediawiki_api_url=url, max_retries=3, retry_after=1) == {'success': 1}
         assert slept == [expected]
 
-    @pytest.mark.parametrize(('max_wait', 'expected'), [
-        ('default', 120),  # Like the retry_max of Pywikibot
-        (30, 30),
-        (None, 5000),
-    ])
-    def test_maxlag_wait_is_capped_by_maxlag_max_wait(self, requests_mock, slept, max_wait, expected):
+    def test_maxlag_retry_after_is_capped_by_backoff_max_value(self, requests_mock, slept):
         url = 'https://lagging.example.org/w/api.php'
-        requests_mock.post(url, [{'json': {'error': {'code': 'maxlag', 'info': 'Waiting for a server', 'lag': 5000}}}, {'json': {'success': 1}}])
-        wbi_config['MAXLAG_MAX_TIME'] = None
-        if max_wait != 'default':
-            wbi_config['MAXLAG_MAX_WAIT'] = max_wait
+        requests_mock.post(url, [{'json': {'error': {'code': 'maxlag', 'info': 'Waiting for a server', 'lag': 300}}, 'headers': {'Retry-After': '300'}},
+                                 {'json': {'success': 1}}])
+        wbi_config['BACKOFF_MAX_VALUE'] = 60
 
-        assert mediawiki_api_call('POST', mediawiki_api_url=url, max_retries=3, retry_after=60) == {'success': 1}
-        assert slept == [expected]
+        assert mediawiki_api_call('POST', mediawiki_api_url=url, max_retries=3, retry_after=1) == {'success': 1}
+        assert slept == [60]
 
-    def test_maxlag_default_limits_with_a_long_lag(self, requests_mock, slept):
+    def test_maxlag_default_limit_with_a_long_lag(self, requests_mock, slept):
         # A refusal of Wikidata while its query service was about 3 hours behind (queryserviceLag / 60)
         url = 'https://lagging.example.org/w/api.php'
         requests_mock.post(url, json={'error': {'code': 'maxlag', 'info': 'Waiting for wdqs1019: 178.58333333333 seconds lagged.', 'host': 'wdqs1019',
@@ -184,8 +182,9 @@ class TestRetryBehaviour:
         with pytest.raises(MaxRetriesReachedException):
             mediawiki_api_call('POST', mediawiki_api_url=url)
 
-        # Waits of 2 minutes, for at most 15 minutes in all
-        assert slept == [120] * 7 and requests_mock.call_count == 8
+        # A try every 5 seconds, for 15 minutes (about the time the 20 tries covered when the wait grew with the tries)
+        assert wbi_config['MAXLAG_MAX_TIME'] == 900
+        assert slept == [5] * 180 and requests_mock.call_count == 181
 
     def test_maxlag_is_not_counted_in_max_retries(self, requests_mock, slept):
         url = 'https://lagging.example.org/w/api.php'
@@ -204,29 +203,19 @@ class TestRetryBehaviour:
             mediawiki_api_call('POST', mediawiki_api_url=url, max_retries=2, retry_after=9)
 
         # No wait after the second read-only try
-        assert requests_mock.call_count == 4 and slept == [9, 6, 6]
+        assert requests_mock.call_count == 4 and slept == [9, 5, 5]
 
     def test_maxlag_is_limited_by_maxlag_max_time(self, requests_mock, slept):
         url = 'https://lagging.example.org/w/api.php'
         requests_mock.post(url, json={'error': {'code': 'maxlag', 'info': 'Waiting for a server', 'lag': 6}})
-        wbi_config['MAXLAG_MAX_TIME'] = 20
+        wbi_config['MAXLAG_MAX_TIME'] = 18
 
         with pytest.raises(MaxRetriesReachedException, match='MAXLAG_MAX_TIME') as excinfo:
             mediawiki_api_call('POST', mediawiki_api_url=url, max_retries=1000, retry_after=60)
 
-        # 6 + 6 + 6 seconds, another wait would go past 20 seconds
-        assert slept == [6, 6, 6] and requests_mock.call_count == 4
+        # 5 + 5 + 5 seconds, another wait would go past 18 seconds
+        assert slept == [5, 5, 5] and requests_mock.call_count == 4
         assert isinstance(excinfo.value.__cause__, MWApiError) and excinfo.value.__cause__.code == 'maxlag'
-
-    def test_maxlag_default_limit(self, requests_mock, slept):
-        url = 'https://lagging.example.org/w/api.php'
-        requests_mock.post(url, json={'error': {'code': 'maxlag', 'info': 'Waiting for a server', 'lag': 6}})
-
-        with pytest.raises(MaxRetriesReachedException):
-            mediawiki_api_call('POST', mediawiki_api_url=url)
-
-        # 15 minutes, about the time the 20 tries covered when the wait grew with the tries
-        assert wbi_config['MAXLAG_MAX_TIME'] == 900 and sum(slept) == 900
 
     def test_maxlag_max_time_zero_raises_at_the_first_refusal(self, requests_mock, slept):
         url = 'https://lagging.example.org/w/api.php'
@@ -244,12 +233,12 @@ class TestRetryBehaviour:
         wbi_config['MAXLAG_MAX_TIME'] = None
 
         assert mediawiki_api_call('POST', mediawiki_api_url=url, max_retries=20, retry_after=60) == {'success': 1}
-        assert sum(slept) == 1200
+        assert sum(slept) == 1000
 
     @pytest.mark.parametrize(('error', 'expected'), [
-        ({'lag': 30.6, 'host': 'wdqs1018', 'type': 'wikibase-queryservice'}, 'maxlag, wikibase-queryservice lag of 30.6 seconds on wdqs1018. Retrying in 30.6 seconds.'),
+        ({'lag': 178.6, 'host': 'wdqs1019', 'type': 'wikibase-queryservice'}, 'maxlag, wikibase-queryservice lag of 178.6 seconds on wdqs1019. Retrying in 5 seconds.'),
         # An instance hiding its host names ($wgShowHostnames)
-        ({'lag': 6}, 'maxlag, unknown lag of 6 seconds. Retrying in 6 seconds.'),
+        ({'lag': 6}, 'maxlag, unknown lag of 6 seconds. Retrying in 5 seconds.'),
     ])
     def test_maxlag_is_logged_as_a_warning(self, requests_mock, slept, caplog, error, expected):
         url = 'https://lagging.example.org/w/api.php'

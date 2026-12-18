@@ -5,12 +5,14 @@ says what can change in which release.
 
 ## Breaking changes in v1.0
 
-- **A request refused for maxlag waits for the reported lag** (`mediawiki_api_call()` and
-  `mediawiki_api_call_helper()`, so every read and write): after each refusal, it waits for the lag the instance
-  reports, at least 5 seconds (or the delay of its `Retry-After` header) and at most `wbi_config['MAXLAG_MAX_WAIT']`
-  seconds (120 by default, like Pywikibot), then tries again. The wait used to be the lag multiplied by the number of
-  tries, up to `retry_after` seconds, so after a few refusals a call waited `retry_after` seconds per try, whatever the
-  lag.
+- **A request refused for maxlag waits for the `Retry-After` delay** (`mediawiki_api_call()` and
+  `mediawiki_api_call_helper()`, so every read and write): after each refusal, it waits for the delay of the
+  `Retry-After` header, at least 5 seconds, as recommended by the
+  [maxlag manual](https://www.mediawiki.org/wiki/Manual:Maxlag_parameter), then tries again. MediaWiki sends
+  `max(maxlag, 5)`: 5 seconds with the default `maxlag=5`. The reported lag is only logged. The wait used to be the lag
+  multiplied by the number of tries, up to `retry_after` seconds, so after a few refusals a call waited `retry_after`
+  seconds per try. It could miss the moments when the instance accepts the request again: on Wikidata, the lag of the
+  query service can go from about 175 to under 5 for a minute and straight back.
 - **maxlag no longer counts in `max_retries`**: the waits for maxlag of a call are limited to
   `wbi_config['MAXLAG_MAX_TIME']` seconds in all (900 by default), then a `MaxRetriesReachedException` is raised.
   With the default `max_retries` (20) and `retry_after` (60), the old limit was about 15 minutes. If you raised
