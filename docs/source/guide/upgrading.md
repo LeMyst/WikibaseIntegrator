@@ -3,6 +3,21 @@
 The breaking changes of each release, and the code to change. The [versioning and deprecation policy](versioning.md)
 says what can change in which release.
 
+## Breaking changes in v1.0
+
+- **A request refused for maxlag waits for the reported lag** (`mediawiki_api_call()` and
+  `mediawiki_api_call_helper()`, so every read and write): after each refusal, it waits for the lag the instance
+  reports, at least 5 seconds (or the delay of its `Retry-After` header), then tries again. The wait used to be the lag
+  multiplied by the number of tries, up to `retry_after` seconds, so after a few refusals a call waited `retry_after`
+  seconds per try, whatever the lag.
+- **maxlag no longer counts in `max_retries`**: the waits for maxlag of a call are limited to
+  `wbi_config['MAXLAG_MAX_TIME']` seconds in all (900 by default), then a `MaxRetriesReachedException` is raised.
+  With the default `max_retries` (20) and `retry_after` (60), the old limit was about 15 minutes. If you raised
+  `max_retries` to wait longer for the lag, set `MAXLAG_MAX_TIME` instead, or set it to `None` to wait as long as the
+  lag lasts.
+- **`retry_after` no longer applies to maxlag**: it only caps the waits after a failure (1, 2, 4... seconds) and is the
+  wait when the instance doesn't give one (rate limiting without `Retry-After`, read-only mode).
+
 ## Breaking changes in v0.15
 
 v0.15 is the last release before 1.0, which freezes the public API under semantic versioning. It gathers the
