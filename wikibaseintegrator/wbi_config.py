@@ -12,10 +12,13 @@ Options::
                        Default: 3600 (one hour)
     MAXLAG_MAX_TIME:   maximum number of seconds a MediaWiki API call waits in all for the lag of the instance, when it is
                        refused because of the maxlag parameter. After each refusal, the call waits for the reported lag (at
-                       least 5 seconds), without growing, and raises a MaxRetriesReachedException once the next wait would
-                       go past this limit. These tries are not counted in max_retries.
+                       least 5 seconds, at most MAXLAG_MAX_WAIT), without growing, and raises a MaxRetriesReachedException
+                       once the next wait would go past this limit. These tries are not counted in max_retries.
                        Default: 900 (15 minutes)
                        Set to None to wait as long as the lag lasts, or to 0 to raise at the first refusal
+    MAXLAG_MAX_WAIT:   maximum number of seconds of a single wait after a maxlag refusal, like the retry_max of Pywikibot.
+                       Default: 120 (2 minutes)
+                       Set to None to wait for the whole reported lag
     USER_AGENT:        Complementary user agent string used for http requests. Both to Wikibase api, query service and others.
                        See: https://foundation.wikimedia.org/wiki/Policy:User-Agent_policy
     TIMEOUT:           Timeout (in seconds) passed to every HTTP request, either a single value or a (connect, read) tuple.
@@ -40,6 +43,7 @@ config: dict[str, Any] = {
     'BACKOFF_MAX_TRIES': 5,
     'BACKOFF_MAX_VALUE': 3600,
     'MAXLAG_MAX_TIME': 900,
+    'MAXLAG_MAX_WAIT': 120,
     'USER_AGENT': None,
     'TIMEOUT': (5, 300),
     'PROPERTY_CONSTRAINT_PID': 'P2302',

@@ -159,13 +159,33 @@ class TestRetryBehaviour:
         assert mediawiki_api_call('POST', mediawiki_api_url=url, max_retries=3, retry_after=1) == {'success': 1}
         assert slept == [expected]
 
-    def test_maxlag_wait_is_capped_by_backoff_max_value(self, requests_mock, slept):
+    @pytest.mark.parametrize(('max_wait', 'expected'), [
+        ('default', 120),  # Like the retry_max of Pywikibot
+        (30, 30),
+        (None, 5000),
+    ])
+    def test_maxlag_wait_is_capped_by_maxlag_max_wait(self, requests_mock, slept, max_wait, expected):
         url = 'https://lagging.example.org/w/api.php'
         requests_mock.post(url, [{'json': {'error': {'code': 'maxlag', 'info': 'Waiting for a server', 'lag': 5000}}}, {'json': {'success': 1}}])
-        wbi_config['BACKOFF_MAX_VALUE'] = 120
+        wbi_config['MAXLAG_MAX_TIME'] = None
+        if max_wait != 'default':
+            wbi_config['MAXLAG_MAX_WAIT'] = max_wait
 
         assert mediawiki_api_call('POST', mediawiki_api_url=url, max_retries=3, retry_after=60) == {'success': 1}
-        assert slept == [120]
+        assert slept == [expected]
+
+    def test_maxlag_default_limits_with_a_long_lag(self, requests_mock, slept):
+        # A refusal of Wikidata while its query service was about 3 hours behind (queryserviceLag / 60)
+        url = 'https://lagging.example.org/w/api.php'
+        requests_mock.post(url, json={'error': {'code': 'maxlag', 'info': 'Waiting for wdqs1019: 178.58333333333 seconds lagged.', 'host': 'wdqs1019',
+                                                'lag': 178.58333333333334, 'type': 'wikibase-queryservice', 'queryserviceLag': 10715}},
+                           headers={'Retry-After': '5', 'X-Database-Lag': '178'})
+
+        with pytest.raises(MaxRetriesReachedException):
+            mediawiki_api_call('POST', mediawiki_api_url=url)
+
+        # Waits of 2 minutes, for at most 15 minutes in all
+        assert slept == [120] * 7 and requests_mock.call_count == 8
 
     def test_maxlag_is_not_counted_in_max_retries(self, requests_mock, slept):
         url = 'https://lagging.example.org/w/api.php'
