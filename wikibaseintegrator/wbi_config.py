@@ -14,8 +14,8 @@ Options::
                        refused because of the maxlag parameter. After each refusal, the call waits for the delay of the
                        Retry-After header (at least 5 seconds), without growing, and raises a MaxRetriesReachedException
                        once the next wait would go past this limit. These tries are not counted in max_retries.
-                       Default: 900 (15 minutes)
-                       Set to None to wait as long as the lag lasts, or to 0 to raise at the first refusal
+                       Default: None (wait as long as the lag lasts: on Wikidata, it can last for hours)
+                       Set to a number of seconds to give up sooner, or to 0 to raise at the first refusal
     USER_AGENT:        Complementary user agent string used for http requests. Both to Wikibase api, query service and others.
                        See: https://foundation.wikimedia.org/wiki/Policy:User-Agent_policy
     TIMEOUT:           Timeout (in seconds) passed to every HTTP request, either a single value or a (connect, read) tuple.
@@ -39,7 +39,7 @@ from typing import Any
 config: dict[str, Any] = {
     'BACKOFF_MAX_TRIES': 5,
     'BACKOFF_MAX_VALUE': 3600,
-    'MAXLAG_MAX_TIME': 900,
+    'MAXLAG_MAX_TIME': None,
     'USER_AGENT': None,
     'TIMEOUT': (5, 300),
     'PROPERTY_CONSTRAINT_PID': 'P2302',

@@ -172,19 +172,20 @@ class TestRetryBehaviour:
         assert mediawiki_api_call('POST', mediawiki_api_url=url, max_retries=3, retry_after=1) == {'success': 1}
         assert slept == [60]
 
-    def test_maxlag_default_limit_with_a_long_lag(self, requests_mock, slept):
-        # A refusal of Wikidata while its query service was about 3 hours behind (queryserviceLag / 60)
+    def test_maxlag_waits_as_long_as_the_lag_lasts_by_default(self, requests_mock, slept):
+        # Refusals of Wikidata while its query service was about 3 hours behind (queryserviceLag / 60), for 90 minutes: in
+        # December 2026, a bot could only edit for about one minute every 60 to 90 minutes
         url = 'https://lagging.example.org/w/api.php'
-        requests_mock.post(url, json={'error': {'code': 'maxlag', 'info': 'Waiting for wdqs1019: 178.58333333333 seconds lagged.', 'host': 'wdqs1019',
-                                                'lag': 178.58333333333334, 'type': 'wikibase-queryservice', 'queryserviceLag': 10715}},
-                           headers={'Retry-After': '5', 'X-Database-Lag': '178'})
+        maxlag = {'json': {'error': {'code': 'maxlag', 'info': 'Waiting for wdqs1019: 178.58333333333 seconds lagged.', 'host': 'wdqs1019',
+                                     'lag': 178.58333333333334, 'type': 'wikibase-queryservice', 'queryserviceLag': 10715}},
+                  'headers': {'Retry-After': '5', 'X-Database-Lag': '178'}}
+        requests_mock.post(url, [maxlag] * 1080 + [{'json': {'success': 1}}])
 
-        with pytest.raises(MaxRetriesReachedException):
-            mediawiki_api_call('POST', mediawiki_api_url=url)
+        assert mediawiki_api_call('POST', mediawiki_api_url=url) == {'success': 1}
 
-        # A try every 5 seconds, for 15 minutes (about the time the 20 tries covered when the wait grew with the tries)
-        assert wbi_config['MAXLAG_MAX_TIME'] == 900
-        assert slept == [5] * 180 and requests_mock.call_count == 181
+        # A try every 5 seconds, without a time limit
+        assert wbi_config['MAXLAG_MAX_TIME'] is None
+        assert slept == [5] * 1080 and requests_mock.call_count == 1081
 
     def test_maxlag_is_not_counted_in_max_retries(self, requests_mock, slept):
         url = 'https://lagging.example.org/w/api.php'
@@ -227,14 +228,6 @@ class TestRetryBehaviour:
 
         assert requests_mock.call_count == 1 and slept == []
 
-    def test_maxlag_without_time_limit(self, requests_mock, slept):
-        url = 'https://lagging.example.org/w/api.php'
-        requests_mock.post(url, [{'json': {'error': {'code': 'maxlag', 'info': 'Waiting for a server', 'lag': 6}}}] * 200 + [{'json': {'success': 1}}])
-        wbi_config['MAXLAG_MAX_TIME'] = None
-
-        assert mediawiki_api_call('POST', mediawiki_api_url=url, max_retries=20, retry_after=60) == {'success': 1}
-        assert sum(slept) == 1000
-
     @pytest.mark.parametrize(('error', 'expected'), [
         ({'lag': 178.6, 'host': 'wdqs1019', 'type': 'wikibase-queryservice'}, 'maxlag, wikibase-queryservice lag of 178.6 seconds on wdqs1019. Retrying in 5 seconds.'),
         # An instance hiding its host names ($wgShowHostnames)
@@ -249,6 +242,24 @@ class TestRetryBehaviour:
 
         assert [record.levelno for record in caplog.records] == [logging.WARNING]
         assert caplog.records[0].getMessage().endswith(expected)
+
+    def test_maxlag_warns_at_the_first_refusal_then_every_5_minutes(self, requests_mock, slept, caplog):
+        url = 'https://lagging.example.org/w/api.php'
+        maxlag = {'json': {'error': {'code': 'maxlag', 'info': 'Waiting for wdqs1019', 'lag': 178.6, 'host': 'wdqs1019', 'type': 'wikibase-queryservice'}}}
+        # 130 refusals, waited for 0, 5, 10... 645 seconds before each
+        requests_mock.post(url, [maxlag] * 130 + [{'json': {'success': 1}}])
+
+        with caplog.at_level(logging.DEBUG, logger='wikibaseintegrator.wbi_helpers'):
+            mediawiki_api_call('POST', mediawiki_api_url=url)
+
+        records = [record for record in caplog.records if 'maxlag' in record.getMessage()]
+        warnings = [record.getMessage() for record in records if record.levelno == logging.WARNING]
+        # The first refusal, then after 5 and 10 minutes of waits, the others at the debug level
+        assert len(records) == 130 and len(warnings) == 3
+        assert warnings[0].endswith('maxlag, wikibase-queryservice lag of 178.6 seconds on wdqs1019. Retrying in 5 seconds.')
+        assert warnings[1].endswith('on wdqs1019. Still lagged after waiting 300 seconds. Retrying in 5 seconds.')
+        assert warnings[2].endswith('on wdqs1019. Still lagged after waiting 600 seconds. Retrying in 5 seconds.')
+        assert all(record.levelno == logging.DEBUG for record in records if record.getMessage() not in warnings)
 
     def test_max_retries_without_wait_after_the_last_try(self, requests_mock, slept):
         url = 'https://maintenance.example.org/w/api.php'

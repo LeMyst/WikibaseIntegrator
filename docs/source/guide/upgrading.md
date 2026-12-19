@@ -13,11 +13,14 @@ says what can change in which release.
   multiplied by the number of tries, up to `retry_after` seconds, so after a few refusals a call waited `retry_after`
   seconds per try. It could miss the moments when the instance accepts the request again: on Wikidata, the lag of the
   query service can go from about 175 to under 5 for a minute and straight back.
-- **maxlag no longer counts in `max_retries`**: the waits for maxlag of a call are limited to
-  `wbi_config['MAXLAG_MAX_TIME']` seconds in all (900 by default), then a `MaxRetriesReachedException` is raised.
-  With the default `max_retries` (20) and `retry_after` (60), the old limit was about 15 minutes. If you raised
-  `max_retries` to wait longer for the lag, set `MAXLAG_MAX_TIME` instead, or set it to `None` to wait as long as the
-  lag lasts.
+- **A request refused for maxlag waits as long as the lag lasts**: maxlag no longer counts in `max_retries`, and the
+  waits have no time limit by default. With the default `max_retries` (20) and `retry_after` (60), a call used to give
+  up after about 15 minutes of lag, while the lag of the Wikidata query service can last for hours, with a minute under
+  5 only every hour or so. To give up sooner, set `wbi_config['MAXLAG_MAX_TIME']` to a number of seconds: once the
+  waits of a call would go past it, a `MaxRetriesReachedException` is raised, chained to the maxlag `MWApiError`. If
+  you raised `max_retries` to wait longer for the lag, you no longer need to.
+- **maxlag is logged less often**: the first refusal of a call is logged as a warning, then once every 5 minutes
+  while the lag lasts. The other refusals are logged at the debug level.
 - **`retry_after` no longer applies to maxlag**: it only caps the waits after a failure (1, 2, 4... seconds) and is the
   wait when the instance doesn't give one (rate limiting without `Retry-After`, read-only mode).
 
