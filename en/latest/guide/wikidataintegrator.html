@@ -878,8 +878,8 @@ EditGroups…): see <a class="reference internal" href="helpers.html"><span clas
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">USER_AGENT_DEFAULT</span></code> becomes <code class="docutils literal notranslate"><span class="pre">USER_AGENT</span></code>. Wikimedia sites require a User-Agent identifying your tool.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">CONCEPT_BASE_URI</span></code> is gone: the concept URIs are built from <code class="docutils literal notranslate"><span class="pre">WIKIBASE_URL</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">MAXLAG</span></code> is gone: <code class="docutils literal notranslate"><span class="pre">maxlag</span></code> is an argument of the API calls (<code class="docutils literal notranslate"><span class="pre">mediawiki_api_call_helper(...,</span> <span class="pre">maxlag=5)</span></code>, 5 by
-default).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MAXLAG</span></code> becomes <code class="docutils literal notranslate"><span class="pre">MAXLAG_WRITE</span></code> (5 by default), with <code class="docutils literal notranslate"><span class="pre">MAXLAG_READ</span></code> (30 by default) for the reads. The <code class="docutils literal notranslate"><span class="pre">maxlag</span></code>
+argument of the API calls (<code class="docutils literal notranslate"><span class="pre">mediawiki_api_call_helper(...,</span> <span class="pre">maxlag=5)</span></code>) overrides them for a call.</p></li>
 <li><p>The retries: <code class="docutils literal notranslate"><span class="pre">write()</span></code> and the API calls retry 20 times by default (<code class="docutils literal notranslate"><span class="pre">max_retries</span></code>), instead of 1000.</p></li>
 </ul>
 </section>

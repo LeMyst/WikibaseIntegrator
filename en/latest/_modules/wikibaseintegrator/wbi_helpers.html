@@ -616,6 +616,28 @@
     <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">request_data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">request_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'action'</span><span class="p">)</span> <span class="ow">in</span> <span class="n">READ_ONLY_ACTIONS</span>
 
 
+<span class="c1"># The parameters of action=query reading pages or lists: a query with one of them isn't only a meta query</span>
+<span class="n">_QUERY_PAGE_PARAMETERS</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'prop'</span><span class="p">,</span> <span class="s1">'list'</span><span class="p">,</span> <span class="s1">'generator'</span><span class="p">,</span> <span class="s1">'titles'</span><span class="p">,</span> <span class="s1">'pageids'</span><span class="p">,</span> <span class="s1">'revids'</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_default_maxlag</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    The maxlag sent with a request by mediawiki_api_call_helper() when the caller doesn't give one, like Pywikibot 11.8 (T421642):</span>
+
+<span class="sd">    - none for the lightweight requests, served from memory or cache: a query with only meta modules (e.g. siteinfo, userinfo or</span>
+<span class="sd">      tokens), paraminfo and help</span>
+<span class="sd">    - config['MAXLAG_READ'] for the other READ_ONLY_ACTIONS: on Wikidata, the lag includes the lag of the query service, which</span>
+<span class="sd">      reads don't add to</span>
+<span class="sd">    - config['MAXLAG_WRITE'] for the other actions</span>
+
+<span class="sd">    0 means no maxlag.</span>
+<span class="sd">    """</span>
+    <span class="n">action</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'action'</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">action</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'paraminfo'</span><span class="p">,</span> <span class="s1">'help'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">action</span> <span class="o">==</span> <span class="s1">'query'</span> <span class="ow">and</span> <span class="s1">'meta'</span> <span class="ow">in</span> <span class="n">data</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">parameter</span> <span class="ow">in</span> <span class="n">data</span> <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">_QUERY_PAGE_PARAMETERS</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="mi">0</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'MAXLAG_READ'</span> <span class="k">if</span> <span class="n">action</span> <span class="ow">in</span> <span class="n">READ_ONLY_ACTIONS</span> <span class="k">else</span> <span class="s1">'MAXLAG_WRITE'</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_retry_after_delay</span><span class="p">(</span><span class="n">response</span><span class="p">:</span> <span class="n">requests</span><span class="o">.</span><span class="n">Response</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    The delay asked by the instance with a Retry-After header, in seconds, capped by config['BACKOFF_MAX_VALUE']. The default</span>
@@ -834,7 +856,7 @@
 <div class="viewcode-block" id="mediawiki_api_call_helper">
 <a class="viewcode-back" href="../../api/generated/wikibaseintegrator.wbi_helpers.mediawiki_api_call_helper.html#wikibaseintegrator.wbi_helpers.mediawiki_api_call_helper">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">mediawiki_api_call_helper</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">login</span><span class="p">:</span> <span class="n">BaseLogin</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">mediawiki_api_url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">user_agent</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">allow_anonymous</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-                              <span class="n">max_retries</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span> <span class="n">retry_after</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span><span class="p">,</span> <span class="n">maxlag</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span> <span class="n">is_bot</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+                              <span class="n">max_retries</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span> <span class="n">retry_after</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span><span class="p">,</span> <span class="n">maxlag</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">is_bot</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    A simplified function to call the MediaWiki API.</span>
 <span class="sd">    Pass the data, as a dictionary, related to the action you want to call, all commons options will be automatically managed.</span>
@@ -847,9 +869,11 @@
 <span class="sd">        its session and its edit token.</span>
 <span class="sd">    :param max_retries: The maximum number of tries of the request, see mediawiki_api_call()</span>
 <span class="sd">    :param retry_after: The maximum wait between two tries after a failure, see mediawiki_api_call()</span>
-<span class="sd">    :param maxlag: If applicable, the maximum lag allowed for the replication (An lower number reduce the load on the replicated database).</span>
-<span class="sd">        A request refused for maxlag waits for the delay of the Retry-After header (at least 5 seconds), as long as the lag lasts, or for at</span>
-<span class="sd">        most config['MAXLAG_MAX_TIME'] seconds in all if it is set, see mediawiki_api_call().</span>
+<span class="sd">    :param maxlag: The maxlag parameter of the request, in seconds: the instance refuses the request while its lag is higher. 0 to not send it. By</span>
+<span class="sd">        default, config['MAXLAG_WRITE'] (5) for a write, config['MAXLAG_READ'] (30) for a read (the READ_ONLY_ACTIONS), and none for a query</span>
+<span class="sd">        with only meta modules (e.g. siteinfo or tokens), paraminfo and help. A request refused for maxlag waits for the delay of the Retry-After</span>
+<span class="sd">        header (at least 5 seconds), as long as the lag lasts, or for at most config['MAXLAG_MAX_TIME'] seconds in all if it is set, see</span>
+<span class="sd">        mediawiki_api_call() and https://www.mediawiki.org/wiki/Manual:Maxlag_parameter.</span>
 <span class="sd">    :param is_bot: Flag the edit as a bot</span>
 <span class="sd">    :param kwargs: Any additional keyword arguments to pass to requests.request</span>
 <span class="sd">    :return: The data returned by the API as a dictionary</span>
@@ -902,6 +926,8 @@
                 <span class="c1"># Assert anon if allow_anonymous is True and no Login instance</span>
                 <span class="n">data</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="s1">'assert'</span><span class="p">:</span> <span class="s1">'anon'</span><span class="p">})</span>
 
+        <span class="k">if</span> <span class="n">maxlag</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">maxlag</span> <span class="o">=</span> <span class="n">_default_maxlag</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">maxlag</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">data</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="s1">'maxlag'</span><span class="p">:</span> <span class="n">maxlag</span><span class="p">})</span>
 
