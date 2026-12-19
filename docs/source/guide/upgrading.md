@@ -3,6 +3,20 @@
 The breaking changes of each release, and the code to change. The [versioning and deprecation policy](versioning.md)
 says what can change in which release.
 
+## Breaking changes in v1.0
+
+- **The reads are sent with `maxlag=30`, and the lightweight requests without maxlag** (`mediawiki_api_call_helper()`,
+  so every read and write of the library), like Pywikibot 11.8. When the call doesn't give one, the `maxlag` sent is:
+    - `wbi_config['MAXLAG_WRITE']` (5) for a write, as before;
+    - `wbi_config['MAXLAG_READ']` (30) for a read, one of the `READ_ONLY_ACTIONS` of `wbi_helpers` (e.g.
+      `wbgetentities`, `wbsearchentities` or a query), instead of 5. On Wikidata, the lag includes the lag of the query
+      service, which reads don't add to: reads were refused as soon as it went over 5 minutes;
+    - none for a query with only meta modules (e.g. `siteinfo` or `tokens`), `paraminfo` and `help`, served from memory
+      or cache. `check_wikibase()` is no longer refused while the instance is lagged.
+
+  A `maxlag` given to a call still applies to it, whatever the request. To send `maxlag=5` with the reads again, set
+  `wbi_config['MAXLAG_READ'] = 5`.
+
 ## Breaking changes in v0.15
 
 v0.15 is the last release before 1.0, which freezes the public API under semantic versioning. It gathers the

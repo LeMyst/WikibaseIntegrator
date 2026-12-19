@@ -182,6 +182,28 @@ def _is_read_only(kwargs: dict[str, Any]) -> bool:
     return isinstance(request_data, dict) and request_data.get('action') in READ_ONLY_ACTIONS
 
 
+# The parameters of action=query reading pages or lists: a query with one of them isn't only a meta query
+_QUERY_PAGE_PARAMETERS = ('prop', 'list', 'generator', 'titles', 'pageids', 'revids')
+
+
+def _default_maxlag(data: dict[str, Any]) -> int:
+    """
+    The maxlag sent with a request by mediawiki_api_call_helper() when the caller doesn't give one, like Pywikibot 11.8 (T421642):
+
+    - none for the lightweight requests, served from memory or cache: a query with only meta modules (e.g. siteinfo, userinfo or
+      tokens), paraminfo and help
+    - config['MAXLAG_READ'] for the other READ_ONLY_ACTIONS: on Wikidata, the lag includes the lag of the query service, which
+      reads don't add to
+    - config['MAXLAG_WRITE'] for the other actions
+
+    0 means no maxlag.
+    """
+    action = data.get('action')
+    if action in ('paraminfo', 'help') or (action == 'query' and 'meta' in data and not any(parameter in data for parameter in _QUERY_PAGE_PARAMETERS)):
+        return 0
+    return int(config.get('MAXLAG_READ' if action in READ_ONLY_ACTIONS else 'MAXLAG_WRITE') or 0)
+
+
 def _retry_after_delay(response: requests.Response, default: float) -> float:
     """
     The delay asked by the instance with a Retry-After header, in seconds, capped by config['BACKOFF_MAX_VALUE']. The default
@@ -359,7 +381,7 @@ def _warn_missing_user_agent(url: str, user_agent: str | None) -> None:
 
 
 def mediawiki_api_call_helper(data: dict[str, Any], login: BaseLogin | None = None, mediawiki_api_url: str | None = None, user_agent: str | None = None, allow_anonymous: bool = False,
-                              max_retries: int = 20, retry_after: int = 60, maxlag: int = 5, is_bot: bool = False, **kwargs: Any) -> dict:
+                              max_retries: int = 20, retry_after: int = 60, maxlag: int | None = None, is_bot: bool = False, **kwargs: Any) -> dict:
     """
     A simplified function to call the MediaWiki API.
     Pass the data, as a dictionary, related to the action you want to call, all commons options will be automatically managed.
@@ -372,7 +394,10 @@ def mediawiki_api_call_helper(data: dict[str, Any], login: BaseLogin | None = No
         its session and its edit token.
     :param max_retries: The maximum number of tries of the request, see mediawiki_api_call()
     :param retry_after: The maximum wait between two tries, see mediawiki_api_call()
-    :param maxlag: If applicable, the maximum lag allowed for the replication (An lower number reduce the load on the replicated database)
+    :param maxlag: The maxlag parameter of the request, in seconds: the instance refuses the request while its lag is higher, and the request
+        is retried (see mediawiki_api_call() and https://www.mediawiki.org/wiki/Manual:Maxlag_parameter). 0 to not send it. By default,
+        config['MAXLAG_WRITE'] (5) for a write, config['MAXLAG_READ'] (30) for a read (the READ_ONLY_ACTIONS), and none for a query with
+        only meta modules (e.g. siteinfo or tokens), paraminfo and help.
     :param is_bot: Flag the edit as a bot
     :param kwargs: Any additional keyword arguments to pass to requests.request
     :return: The data returned by the API as a dictionary
@@ -425,6 +450,8 @@ def mediawiki_api_call_helper(data: dict[str, Any], login: BaseLogin | None = No
                 # Assert anon if allow_anonymous is True and no Login instance
                 data.update({'assert': 'anon'})
 
+        if maxlag is None:
+            maxlag = _default_maxlag(data)
         if maxlag > 0:
             data.update({'maxlag': maxlag})
 

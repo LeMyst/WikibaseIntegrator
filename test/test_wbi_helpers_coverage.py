@@ -3,12 +3,14 @@ Tests for the paths of wbi_helpers not covered by test_wbi_helpers.py: the optio
 Lexeme form and sense helpers, and the edge cases of the request and data checks.
 """
 import json
+from urllib.parse import parse_qs
 
 import pytest
 import requests
 import ujson
 
 from wikibaseintegrator import wbi_helpers
+from wikibaseintegrator.wbi_config import config as wbi_config
 from wikibaseintegrator.wbi_exceptions import EmptyValueError, SearchError
 from wikibaseintegrator.wbi_helpers import (edit_entity, lexeme_add_form, lexeme_add_sense, lexeme_edit_form, lexeme_edit_sense, lexeme_remove_form, lexeme_remove_sense,
                                             mediawiki_api_call, mediawiki_api_call_helper, merge_items, merge_lexemes, remove_claims, search_entities)
@@ -102,7 +104,46 @@ class TestApiCallOptions:
     def test_maxlag_sent_by_default(self, wikibase):
         mediawiki_api_call_helper(data={'action': 'wbavailablebadges'}, allow_anonymous=True)
 
-        assert wikibase.last_request['maxlag'] == '5'
+        # A read
+        assert wikibase.last_request['maxlag'] == '30'
+
+    @staticmethod
+    def _sent_maxlag(requests_mock, data, **kwargs):
+        url = 'https://wikibase.example.org/w/api.php'
+        requests_mock.post(url, json={'success': 1})
+        mediawiki_api_call_helper(data=data, mediawiki_api_url=url, allow_anonymous=True, **kwargs)
+        return parse_qs(requests_mock.last_request.text).get('maxlag', [None])[0]
+
+    @pytest.mark.parametrize(('data', 'expected'), [
+        # A write
+        ({'action': 'wbeditentity', 'id': 'Q1', 'data': '{}'}, '5'),
+        ({'action': 'wbmergeitems', 'fromid': 'Q1', 'toid': 'Q2'}, '5'),
+        # A read: the lag of the Wikidata query service doesn't come from the reads (T421642)
+        ({'action': 'wbgetentities', 'ids': 'Q1'}, '30'),
+        ({'action': 'query', 'list': 'search', 'srsearch': 'Douglas Adams'}, '30'),
+        ({'action': 'query', 'meta': 'userinfo', 'prop': 'info', 'titles': 'Q1'}, '30'),
+        # Lightweight requests, like Pywikibot 11.8
+        ({'action': 'query', 'meta': 'siteinfo|tokens'}, None),
+        ({'action': 'paraminfo', 'modules': 'wbeditentity'}, None),
+        ({'action': 'help'}, None),
+    ])
+    def test_default_maxlag(self, requests_mock, data, expected):
+        assert self._sent_maxlag(requests_mock, data) == expected
+
+    @pytest.mark.parametrize('data', [{'action': 'wbgetentities', 'ids': 'Q1'}, {'action': 'query', 'meta': 'siteinfo'}, {'action': 'wbeditentity', 'id': 'Q1', 'data': '{}'}])
+    def test_maxlag_given_applies_to_any_request(self, requests_mock, data):
+        assert self._sent_maxlag(requests_mock, data, maxlag=7) == '7'
+
+    @pytest.mark.parametrize(('setting', 'data'), [('MAXLAG_READ', {'action': 'wbgetentities', 'ids': 'Q1'}), ('MAXLAG_WRITE', {'action': 'wbeditentity', 'id': 'Q1', 'data': '{}'})])
+    def test_maxlag_settings(self, requests_mock, setting, data):
+        wbi_config[setting] = 12
+        assert self._sent_maxlag(requests_mock, data) == '12'
+
+        # 0 or None: no maxlag
+        wbi_config[setting] = 0
+        assert self._sent_maxlag(requests_mock, data) is None
+        wbi_config[setting] = None
+        assert self._sent_maxlag(requests_mock, data) is None
 
 
 class TestCheckEmptyValues:

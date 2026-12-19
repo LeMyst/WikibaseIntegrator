@@ -241,8 +241,8 @@ EditGroups...): see [Helpers](helpers.md).
 
 * `USER_AGENT_DEFAULT` becomes `USER_AGENT`. Wikimedia sites require a User-Agent identifying your tool.
 * `CONCEPT_BASE_URI` is gone: the concept URIs are built from `WIKIBASE_URL`.
-* `MAXLAG` is gone: `maxlag` is an argument of the API calls (`mediawiki_api_call_helper(..., maxlag=5)`, 5 by
-  default).
+* `MAXLAG` becomes `MAXLAG_WRITE` (5 by default), with `MAXLAG_READ` (30 by default) for the reads. The `maxlag`
+  argument of the API calls (`mediawiki_api_call_helper(..., maxlag=5)`) overrides them for a call.
 * The retries: `write()` and the API calls retry 20 times by default (`max_retries`), instead of 1000.
 
 ## Without an equivalent

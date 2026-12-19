@@ -26,6 +26,15 @@ Options::
                        fit, then the remaining statements. Use it with a Wikibase instance rejecting large requests with an
                        HTTP 413 error (e.g. Wikibase.cloud), with a margin for the other parameters of the request.
                        Default: None (never split)
+    MAXLAG_WRITE:      maxlag parameter, in seconds, sent by wbi_helpers.mediawiki_api_call_helper() (so by the writes of the
+                       library) with a write: the instance refuses the request while its lag is higher, and the request is
+                       retried. See https://www.mediawiki.org/wiki/Manual:Maxlag_parameter
+                       Default: 5, the value recommended for the Wikimedia wikis. Set to 0 to not send it
+    MAXLAG_READ:       maxlag parameter sent with a read, one of the READ_ONLY_ACTIONS of wbi_helpers (e.g. wbgetentities).
+                       A query with only meta modules (e.g. siteinfo or tokens), paraminfo and help are sent without maxlag.
+                       Like the read_maxlag of Pywikibot: on Wikidata, the lag includes the lag of the query service, which reads
+                       don't add to. The maxlag argument of mediawiki_api_call_helper() overrides both.
+                       Default: 30. Set to 0 to not send it
 """
 
 from typing import Any
@@ -35,6 +44,8 @@ config: dict[str, Any] = {
     'BACKOFF_MAX_VALUE': 3600,
     'USER_AGENT': None,
     'TIMEOUT': (5, 300),
+    'MAXLAG_WRITE': 5,
+    'MAXLAG_READ': 30,
     'PROPERTY_CONSTRAINT_PID': 'P2302',
     'DISTINCT_VALUES_CONSTRAINT_QID': 'Q21502410',
     'COORDINATE_GLOBE_QID': 'http://www.wikidata.org/entity/Q2',
