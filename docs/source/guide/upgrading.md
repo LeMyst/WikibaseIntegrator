@@ -3,9 +3,33 @@
 The breaking changes of each release, and the code to change. The [versioning and deprecation policy](versioning.md)
 says what can change in which release.
 
+## Breaking changes in v0.16
+
+v0.16 changes how the library uses maxlag, before 1.0 freezes the public API. What v0.15 deprecated still works,
+and is removed in 1.0.
+
+- **A request refused for maxlag waits for the `Retry-After` delay** (`mediawiki_api_call()` and
+  `mediawiki_api_call_helper()`, so every read and write): after each refusal, it waits for the delay of the
+  `Retry-After` header, at least 5 seconds, as recommended by the
+  [maxlag manual](https://www.mediawiki.org/wiki/Manual:Maxlag_parameter), then tries again. MediaWiki sends
+  `max(maxlag, 5)`: 5 seconds with the default `maxlag=5`. The reported lag is only logged. The wait used to be the lag
+  multiplied by the number of tries, up to `retry_after` seconds, so after a few refusals a call waited `retry_after`
+  seconds per try. It could miss the moments when the instance accepts the request again: on Wikidata, the lag of the
+  query service can go from about 175 to under 5 for a minute and straight back.
+- **A request refused for maxlag waits as long as the lag lasts**: maxlag no longer counts in `max_retries`, and the
+  waits have no time limit by default. With the default `max_retries` (20) and `retry_after` (60), a call used to give
+  up after about 15 minutes of lag, while the lag of the Wikidata query service can last for hours, with a minute under
+  5 only every hour or so. To give up sooner, set `wbi_config['MAXLAG_MAX_TIME']` to a number of seconds: once the
+  waits of a call would go past it, a `MaxRetriesReachedException` is raised, chained to the maxlag `MWApiError`. If
+  you raised `max_retries` to wait longer for the lag, you no longer need to.
+- **maxlag is logged less often**: the first refusal of a call is logged as a warning, then once every 5 minutes
+  while the lag lasts. The other refusals are logged at the debug level.
+- **`retry_after` no longer applies to maxlag**: it only caps the waits after a failure (1, 2, 4... seconds) and is the
+  wait when the instance doesn't give one (rate limiting without `Retry-After`, read-only mode).
+
 ## Breaking changes in v0.15
 
-v0.15 is the last release before 1.0, which freezes the public API under semantic versioning. It gathers the
+v0.15 is the main breaking release before 1.0, which freezes the public API under semantic versioning. It gathers the
 changes of the API and of the behavior that have to happen before the freeze. Where a transition is possible, the
 old behavior is kept in v0.15 with a `DeprecationWarning` and removed in 1.0.
 

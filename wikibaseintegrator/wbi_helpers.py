@@ -193,6 +193,24 @@ def _retry_after_delay(response: requests.Response, default: float) -> float:
     return delay if max_value is None else min(delay, max_value)
 
 
+def _maxlag_wait(response: requests.Response) -> float:
+    """
+    The wait after a maxlag error: the delay of the Retry-After header, at least 5 seconds, as recommended by
+    https://www.mediawiki.org/wiki/Manual:Maxlag_parameter (MediaWiki sends max(maxlag, 5)). The delay is capped by
+    config['BACKOFF_MAX_VALUE'] and doesn't grow with the tries.
+
+    The reported lag isn't waited for: it says how far behind the instance is, not when it accepts the request again. On
+    Wikidata, the lag of the query service can go from about 175 to under 5 for a minute and straight back, and a wait following
+    the lag would miss these windows.
+    """
+    return max(_retry_after_delay(response, 5), 5)
+
+
+# Seconds of maxlag waits between two warnings of the same call: the first refusal is a warning, then once every 5 minutes,
+# the other refusals are logged at the debug level
+_MAXLAG_WARNING_INTERVAL = 300
+
+
 def mediawiki_api_call(method: str, mediawiki_api_url: str | None = None, session: Session | None = None, login: BaseLogin | None = None, max_retries: int = 20, retry_after: int = 60,
                        **kwargs: Any) -> dict:
     """
@@ -203,12 +221,17 @@ def mediawiki_api_call(method: str, mediawiki_api_url: str | None = None, sessio
     :param session: If a session is passed, it will be used. Otherwise, the current thread's default session is used
     :param login: If provided and the API reports that the session is no longer authenticated (see
                   SESSION_LOST_ERROR_CODES), it is used to fully re-authenticate before retrying, once per call.
-    :param max_retries: The maximum number of tries of the request. The instance asking to slow down (maxlag, rate limiting,
-                        HTTP 429, readonly mode) is waited for up to this number of tries. The failures (connection errors,
-                        HTTP 5xx, and read timeouts of the READ_ONLY_ACTIONS) are tried at most config['BACKOFF_MAX_TRIES']
-                        times, with a wait doubling from 1 second, like wbi_backoff.
-    :param retry_after: The maximum number of seconds to wait between two tries after a failure or a maxlag, and the wait
-                        when the instance doesn't say how long to wait (rate limiting without Retry-After, readonly mode)
+    :param max_retries: The maximum number of tries of the request. The instance asking to slow down (rate limiting, HTTP 429,
+                        readonly mode) is waited for up to this number of tries. The failures (connection errors, HTTP 5xx,
+                        and read timeouts of the READ_ONLY_ACTIONS) are tried at most config['BACKOFF_MAX_TRIES'] times, with
+                        a wait doubling from 1 second, like wbi_backoff. The tries refused for maxlag are not counted: after
+                        each one, the request waits for the delay of the Retry-After header (at least 5 seconds), without
+                        growing, as long as the lag lasts, or for at most config['MAXLAG_MAX_TIME'] seconds in all if it is
+                        set. The first refusal is logged as a warning, then once every 5 minutes, the others at the debug
+                        level.
+    :param retry_after: The maximum number of seconds to wait between two tries after a failure, and the wait when the
+                        instance doesn't say how long to wait (rate limiting without Retry-After, readonly mode). It doesn't
+                        apply to maxlag.
     :param kwargs: Any additional keyword arguments to pass to requests.request
     :return: The data returned by the API as a dictionary
     """
@@ -231,14 +254,21 @@ def mediawiki_api_call(method: str, mediawiki_api_url: str | None = None, sessio
     response = None
     session = session or _get_default_session()
     reauthenticated = False
+    tries = 0  # The tries counted in max_retries: all of them but the ones refused for maxlag
     failures = 0  # Connection errors and server errors (HTTP 5xx), limited by config['BACKOFF_MAX_TRIES']
+    maxlag_waited: float = 0  # Seconds waited for maxlag, limited by config['MAXLAG_MAX_TIME'] if it is set
+    maxlag_warned: float = 0  # maxlag_waited at the last warning
     wait: float = 0  # Seconds to wait before the next try, only waited if there is one
     last_failure: Exception | None = None
-    for n in range(max_retries):
+    while True:
+        if tries >= max_retries:
+            # Each of the max_retries tries failed or was asked to wait
+            raise MaxRetriesReachedException(f'The number of retries ({max_retries}) have been reached.') from last_failure
         if wait:
             sleep(wait)
             wait = 0
 
+        tries += 1
         try:
             response = session.request(method=method, url=mediawiki_api_url, **kwargs)
         except requests.exceptions.ConnectionError as e:
@@ -282,16 +312,27 @@ def mediawiki_api_call(method: str, mediawiki_api_url: str | None = None, sessio
                 log.error("%s: rate limited. Retrying in %d seconds", datetime.datetime.now(datetime.UTC), wait)
                 continue
 
-            # maxlag
+            # maxlag: the Retry-After delay is waited for, without growing and without counting the try in max_retries, as long
+            # as the lag lasts, or for at most config['MAXLAG_MAX_TIME'] seconds in all if it is set (#1247). The reported lag
+            # is only logged.
             if 'code' in json_data['error'] and json_data['error']['code'] == 'maxlag':
-                sleep_sec = json_data['error'].get('lag', retry_after)
-                # We multiply the number of second by the number of tries
-                sleep_sec *= n + 1
-                # The number of second can't be less than 5
-                sleep_sec = max(sleep_sec, 5)
-                # The number of second can't be more than retry_after
-                wait = min(sleep_sec, retry_after)
-                log.error("%s: maxlag. Retrying in %d seconds", datetime.datetime.now(datetime.UTC), wait)
+                tries -= 1
+                error = json_data['error']
+                wait = _maxlag_wait(response)
+                max_time = config.get('MAXLAG_MAX_TIME')
+                if max_time is not None and maxlag_waited + wait > max_time:
+                    raise MaxRetriesReachedException(f"Still lagged after waiting {maxlag_waited:g} seconds for maxlag (MAXLAG_MAX_TIME is {max_time}): "
+                                                     f"{error.get('info')}") from MWApiError(error, response=json_data)
+                # A warning at the first refusal and every 5 minutes, not every 5 seconds while the lag lasts for hours
+                if not maxlag_waited or maxlag_waited - maxlag_warned >= _MAXLAG_WARNING_INTERVAL:
+                    level = logging.WARNING
+                    maxlag_warned = maxlag_waited
+                else:
+                    level = logging.DEBUG
+                log.log(level, "%s: maxlag, %s lag of %s seconds%s.%s Retrying in %g seconds.", datetime.datetime.now(datetime.UTC), error.get('type', 'unknown'),
+                        error.get('lag', 'unknown'), f" on {error['host']}" if 'host' in error else '',
+                        f" Still lagged after waiting {maxlag_waited:g} seconds." if maxlag_waited else '', wait)
+                maxlag_waited += wait
                 continue
 
             # readonly
@@ -333,13 +374,8 @@ def mediawiki_api_call(method: str, mediawiki_api_url: str | None = None, sessio
             # others case
             raise MWApiError(json_data['error'], response=json_data)
 
-        # there is no error or waiting. break out of this loop and parse response
-        break
-    else:
-        # The loop ended without a break: each of the max_retries tries failed or was asked to wait
-        raise MaxRetriesReachedException(f'The number of retries ({max_retries}) have been reached.') from last_failure
-
-    return json_data
+        # there is no error or waiting
+        return json_data
 
 
 #: The Wikimedia hosts already warned about a missing user agent, to log the warning once per host
@@ -371,8 +407,10 @@ def mediawiki_api_call_helper(data: dict[str, Any], login: BaseLogin | None = No
     :param allow_anonymous: Allow an unidentified edit to the MediaWiki API (default False). With a login, the request is still made with
         its session and its edit token.
     :param max_retries: The maximum number of tries of the request, see mediawiki_api_call()
-    :param retry_after: The maximum wait between two tries, see mediawiki_api_call()
-    :param maxlag: If applicable, the maximum lag allowed for the replication (An lower number reduce the load on the replicated database)
+    :param retry_after: The maximum wait between two tries after a failure, see mediawiki_api_call()
+    :param maxlag: If applicable, the maximum lag allowed for the replication (An lower number reduce the load on the replicated database).
+        A request refused for maxlag waits for the delay of the Retry-After header (at least 5 seconds), as long as the lag lasts, or for at
+        most config['MAXLAG_MAX_TIME'] seconds in all if it is set, see mediawiki_api_call().
     :param is_bot: Flag the edit as a bot
     :param kwargs: Any additional keyword arguments to pass to requests.request
     :return: The data returned by the API as a dictionary
