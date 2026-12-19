@@ -37,7 +37,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=7ca791fc"></script>
+    <script src="../../_static/documentation_options.js?v=66b0faf7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = '_modules/wikibaseintegrator/wbi_helpers';</script>
@@ -55,7 +55,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15.1.dev0" />
+  <meta name="docsearch:version" content="0.16.0.dev0" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -627,6 +627,24 @@
     <span class="k">return</span> <span class="n">delay</span> <span class="k">if</span> <span class="n">max_value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="n">delay</span><span class="p">,</span> <span class="n">max_value</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_maxlag_wait</span><span class="p">(</span><span class="n">response</span><span class="p">:</span> <span class="n">requests</span><span class="o">.</span><span class="n">Response</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    The wait after a maxlag error: the delay of the Retry-After header, at least 5 seconds, as recommended by</span>
+<span class="sd">    https://www.mediawiki.org/wiki/Manual:Maxlag_parameter (MediaWiki sends max(maxlag, 5)). The delay is capped by</span>
+<span class="sd">    config['BACKOFF_MAX_VALUE'] and doesn't grow with the tries.</span>
+
+<span class="sd">    The reported lag isn't waited for: it says how far behind the instance is, not when it accepts the request again. On</span>
+<span class="sd">    Wikidata, the lag of the query service can go from about 175 to under 5 for a minute and straight back, and a wait following</span>
+<span class="sd">    the lag would miss these windows.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="n">_retry_after_delay</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="mi">5</span><span class="p">)</span>
+
+
+<span class="c1"># Seconds of maxlag waits between two warnings of the same call: the first refusal is a warning, then once every 5 minutes,</span>
+<span class="c1"># the other refusals are logged at the debug level</span>
+<span class="n">_MAXLAG_WARNING_INTERVAL</span> <span class="o">=</span> <span class="mi">300</span>
+
+
 <div class="viewcode-block" id="mediawiki_api_call">
 <a class="viewcode-back" href="../../api/generated/wikibaseintegrator.wbi_helpers.mediawiki_api_call.html#wikibaseintegrator.wbi_helpers.mediawiki_api_call">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">mediawiki_api_call</span><span class="p">(</span><span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">mediawiki_api_url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="n">Session</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">login</span><span class="p">:</span> <span class="n">BaseLogin</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">max_retries</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span> <span class="n">retry_after</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span><span class="p">,</span>
@@ -639,12 +657,17 @@
 <span class="sd">    :param session: If a session is passed, it will be used. Otherwise, the current thread's default session is used</span>
 <span class="sd">    :param login: If provided and the API reports that the session is no longer authenticated (see</span>
 <span class="sd">                  SESSION_LOST_ERROR_CODES), it is used to fully re-authenticate before retrying, once per call.</span>
-<span class="sd">    :param max_retries: The maximum number of tries of the request. The instance asking to slow down (maxlag, rate limiting,</span>
-<span class="sd">                        HTTP 429, readonly mode) is waited for up to this number of tries. The failures (connection errors,</span>
-<span class="sd">                        HTTP 5xx, and read timeouts of the READ_ONLY_ACTIONS) are tried at most config['BACKOFF_MAX_TRIES']</span>
-<span class="sd">                        times, with a wait doubling from 1 second, like wbi_backoff.</span>
-<span class="sd">    :param retry_after: The maximum number of seconds to wait between two tries after a failure or a maxlag, and the wait</span>
-<span class="sd">                        when the instance doesn't say how long to wait (rate limiting without Retry-After, readonly mode)</span>
+<span class="sd">    :param max_retries: The maximum number of tries of the request. The instance asking to slow down (rate limiting, HTTP 429,</span>
+<span class="sd">                        readonly mode) is waited for up to this number of tries. The failures (connection errors, HTTP 5xx,</span>
+<span class="sd">                        and read timeouts of the READ_ONLY_ACTIONS) are tried at most config['BACKOFF_MAX_TRIES'] times, with</span>
+<span class="sd">                        a wait doubling from 1 second, like wbi_backoff. The tries refused for maxlag are not counted: after</span>
+<span class="sd">                        each one, the request waits for the delay of the Retry-After header (at least 5 seconds), without</span>
+<span class="sd">                        growing, as long as the lag lasts, or for at most config['MAXLAG_MAX_TIME'] seconds in all if it is</span>
+<span class="sd">                        set. The first refusal is logged as a warning, then once every 5 minutes, the others at the debug</span>
+<span class="sd">                        level.</span>
+<span class="sd">    :param retry_after: The maximum number of seconds to wait between two tries after a failure, and the wait when the</span>
+<span class="sd">                        instance doesn't say how long to wait (rate limiting without Retry-After, readonly mode). It doesn't</span>
+<span class="sd">                        apply to maxlag.</span>
 <span class="sd">    :param kwargs: Any additional keyword arguments to pass to requests.request</span>
 <span class="sd">    :return: The data returned by the API as a dictionary</span>
 <span class="sd">    """</span>
@@ -667,14 +690,21 @@
     <span class="n">response</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">session</span> <span class="o">=</span> <span class="n">session</span> <span class="ow">or</span> <span class="n">_get_default_session</span><span class="p">()</span>
     <span class="n">reauthenticated</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">tries</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># The tries counted in max_retries: all of them but the ones refused for maxlag</span>
     <span class="n">failures</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># Connection errors and server errors (HTTP 5xx), limited by config['BACKOFF_MAX_TRIES']</span>
+    <span class="n">maxlag_waited</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># Seconds waited for maxlag, limited by config['MAXLAG_MAX_TIME'] if it is set</span>
+    <span class="n">maxlag_warned</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># maxlag_waited at the last warning</span>
     <span class="n">wait</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># Seconds to wait before the next try, only waited if there is one</span>
     <span class="n">last_failure</span><span class="p">:</span> <span class="ne">Exception</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">max_retries</span><span class="p">):</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">tries</span> <span class="o">&gt;=</span> <span class="n">max_retries</span><span class="p">:</span>
+            <span class="c1"># Each of the max_retries tries failed or was asked to wait</span>
+            <span class="k">raise</span> <span class="n">MaxRetriesReachedException</span><span class="p">(</span><span class="sa">f</span><span class="s1">'The number of retries (</span><span class="si">{</span><span class="n">max_retries</span><span class="si">}</span><span class="s1">) have been reached.'</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">last_failure</span>
         <span class="k">if</span> <span class="n">wait</span><span class="p">:</span>
             <span class="n">sleep</span><span class="p">(</span><span class="n">wait</span><span class="p">)</span>
             <span class="n">wait</span> <span class="o">=</span> <span class="mi">0</span>
 
+        <span class="n">tries</span> <span class="o">+=</span> <span class="mi">1</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">response</span> <span class="o">=</span> <span class="n">session</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">mediawiki_api_url</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
         <span class="k">except</span> <span class="n">requests</span><span class="o">.</span><span class="n">exceptions</span><span class="o">.</span><span class="n">ConnectionError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
@@ -718,16 +748,27 @@
                 <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"</span><span class="si">%s</span><span class="s2">: rate limited. Retrying in </span><span class="si">%d</span><span class="s2"> seconds"</span><span class="p">,</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">datetime</span><span class="o">.</span><span class="n">UTC</span><span class="p">),</span> <span class="n">wait</span><span class="p">)</span>
                 <span class="k">continue</span>
 
-            <span class="c1"># maxlag</span>
+            <span class="c1"># maxlag: the Retry-After delay is waited for, without growing and without counting the try in max_retries, as long</span>
+            <span class="c1"># as the lag lasts, or for at most config['MAXLAG_MAX_TIME'] seconds in all if it is set (#1247). The reported lag</span>
+            <span class="c1"># is only logged.</span>
             <span class="k">if</span> <span class="s1">'code'</span> <span class="ow">in</span> <span class="n">json_data</span><span class="p">[</span><span class="s1">'error'</span><span class="p">]</span> <span class="ow">and</span> <span class="n">json_data</span><span class="p">[</span><span class="s1">'error'</span><span class="p">][</span><span class="s1">'code'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'maxlag'</span><span class="p">:</span>
-                <span class="n">sleep_sec</span> <span class="o">=</span> <span class="n">json_data</span><span class="p">[</span><span class="s1">'error'</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'lag'</span><span class="p">,</span> <span class="n">retry_after</span><span class="p">)</span>
-                <span class="c1"># We multiply the number of second by the number of tries</span>
-                <span class="n">sleep_sec</span> <span class="o">*=</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">1</span>
-                <span class="c1"># The number of second can't be less than 5</span>
-                <span class="n">sleep_sec</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">sleep_sec</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span>
-                <span class="c1"># The number of second can't be more than retry_after</span>
-                <span class="n">wait</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">sleep_sec</span><span class="p">,</span> <span class="n">retry_after</span><span class="p">)</span>
-                <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"</span><span class="si">%s</span><span class="s2">: maxlag. Retrying in </span><span class="si">%d</span><span class="s2"> seconds"</span><span class="p">,</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">datetime</span><span class="o">.</span><span class="n">UTC</span><span class="p">),</span> <span class="n">wait</span><span class="p">)</span>
+                <span class="n">tries</span> <span class="o">-=</span> <span class="mi">1</span>
+                <span class="n">error</span> <span class="o">=</span> <span class="n">json_data</span><span class="p">[</span><span class="s1">'error'</span><span class="p">]</span>
+                <span class="n">wait</span> <span class="o">=</span> <span class="n">_maxlag_wait</span><span class="p">(</span><span class="n">response</span><span class="p">)</span>
+                <span class="n">max_time</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'MAXLAG_MAX_TIME'</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">max_time</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">maxlag_waited</span> <span class="o">+</span> <span class="n">wait</span> <span class="o">&gt;</span> <span class="n">max_time</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="n">MaxRetriesReachedException</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Still lagged after waiting </span><span class="si">{</span><span class="n">maxlag_waited</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> seconds for maxlag (MAXLAG_MAX_TIME is </span><span class="si">{</span><span class="n">max_time</span><span class="si">}</span><span class="s2">): "</span>
+                                                     <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'info'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">MWApiError</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="n">response</span><span class="o">=</span><span class="n">json_data</span><span class="p">)</span>
+                <span class="c1"># A warning at the first refusal and every 5 minutes, not every 5 seconds while the lag lasts for hours</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">maxlag_waited</span> <span class="ow">or</span> <span class="n">maxlag_waited</span> <span class="o">-</span> <span class="n">maxlag_warned</span> <span class="o">&gt;=</span> <span class="n">_MAXLAG_WARNING_INTERVAL</span><span class="p">:</span>
+                    <span class="n">level</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span>
+                    <span class="n">maxlag_warned</span> <span class="o">=</span> <span class="n">maxlag_waited</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">level</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span>
+                <span class="n">log</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="s2">"</span><span class="si">%s</span><span class="s2">: maxlag, </span><span class="si">%s</span><span class="s2"> lag of </span><span class="si">%s</span><span class="s2"> seconds</span><span class="si">%s</span><span class="s2">.</span><span class="si">%s</span><span class="s2"> Retrying in </span><span class="si">%g</span><span class="s2"> seconds."</span><span class="p">,</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">datetime</span><span class="o">.</span><span class="n">UTC</span><span class="p">),</span> <span class="n">error</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'type'</span><span class="p">,</span> <span class="s1">'unknown'</span><span class="p">),</span>
+                        <span class="n">error</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'lag'</span><span class="p">,</span> <span class="s1">'unknown'</span><span class="p">),</span> <span class="sa">f</span><span class="s2">" on </span><span class="si">{</span><span class="n">error</span><span class="p">[</span><span class="s1">'host'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="s1">'host'</span> <span class="ow">in</span> <span class="n">error</span> <span class="k">else</span> <span class="s1">''</span><span class="p">,</span>
+                        <span class="sa">f</span><span class="s2">" Still lagged after waiting </span><span class="si">{</span><span class="n">maxlag_waited</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> seconds."</span> <span class="k">if</span> <span class="n">maxlag_waited</span> <span class="k">else</span> <span class="s1">''</span><span class="p">,</span> <span class="n">wait</span><span class="p">)</span>
+                <span class="n">maxlag_waited</span> <span class="o">+=</span> <span class="n">wait</span>
                 <span class="k">continue</span>
 
             <span class="c1"># readonly</span>
@@ -769,13 +810,8 @@
             <span class="c1"># others case</span>
             <span class="k">raise</span> <span class="n">MWApiError</span><span class="p">(</span><span class="n">json_data</span><span class="p">[</span><span class="s1">'error'</span><span class="p">],</span> <span class="n">response</span><span class="o">=</span><span class="n">json_data</span><span class="p">)</span>
 
-        <span class="c1"># there is no error or waiting. break out of this loop and parse response</span>
-        <span class="k">break</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="c1"># The loop ended without a break: each of the max_retries tries failed or was asked to wait</span>
-        <span class="k">raise</span> <span class="n">MaxRetriesReachedException</span><span class="p">(</span><span class="sa">f</span><span class="s1">'The number of retries (</span><span class="si">{</span><span class="n">max_retries</span><span class="si">}</span><span class="s1">) have been reached.'</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">last_failure</span>
-
-    <span class="k">return</span> <span class="n">json_data</span></div>
+        <span class="c1"># there is no error or waiting</span>
+        <span class="k">return</span> <span class="n">json_data</span></div>
 
 
 
@@ -810,8 +846,10 @@
 <span class="sd">    :param allow_anonymous: Allow an unidentified edit to the MediaWiki API (default False). With a login, the request is still made with</span>
 <span class="sd">        its session and its edit token.</span>
 <span class="sd">    :param max_retries: The maximum number of tries of the request, see mediawiki_api_call()</span>
-<span class="sd">    :param retry_after: The maximum wait between two tries, see mediawiki_api_call()</span>
-<span class="sd">    :param maxlag: If applicable, the maximum lag allowed for the replication (An lower number reduce the load on the replicated database)</span>
+<span class="sd">    :param retry_after: The maximum wait between two tries after a failure, see mediawiki_api_call()</span>
+<span class="sd">    :param maxlag: If applicable, the maximum lag allowed for the replication (An lower number reduce the load on the replicated database).</span>
+<span class="sd">        A request refused for maxlag waits for the delay of the Retry-After header (at least 5 seconds), as long as the lag lasts, or for at</span>
+<span class="sd">        most config['MAXLAG_MAX_TIME'] seconds in all if it is set, see mediawiki_api_call().</span>
 <span class="sd">    :param is_bot: Flag the edit as a bot</span>
 <span class="sd">    :param kwargs: Any additional keyword arguments to pass to requests.request</span>
 <span class="sd">    :return: The data returned by the API as a dictionary</span>

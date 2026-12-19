@@ -38,7 +38,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=7ca791fc"></script>
+    <script src="../_static/documentation_options.js?v=66b0faf7"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'guide/upgrading';</script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15.1.dev0" />
+  <meta name="docsearch:version" content="0.16.0.dev0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -475,9 +475,34 @@
 <h1>Upgrading<a class="headerlink" href="#upgrading" title="Link to this heading">#</a></h1>
 <p>The breaking changes of each release, and the code to change. The <a class="reference internal" href="versioning.html"><span class="std std-doc">versioning and deprecation policy</span></a>
 says what can change in which release.</p>
+<section id="breaking-changes-in-v0-16">
+<span id="breaking-changes-in-v016"></span><h2>Breaking changes in v0.16<a class="headerlink" href="#breaking-changes-in-v0-16" title="Link to this heading">#</a></h2>
+<p>v0.16 changes how the library uses maxlag, before 1.0 freezes the public API. What v0.15 deprecated still works,
+and is removed in 1.0.</p>
+<ul class="simple">
+<li><p><strong>A request refused for maxlag waits for the <code class="docutils literal notranslate"><span class="pre">Retry-After</span></code> delay</strong> (<code class="docutils literal notranslate"><span class="pre">mediawiki_api_call()</span></code> and
+<code class="docutils literal notranslate"><span class="pre">mediawiki_api_call_helper()</span></code>, so every read and write): after each refusal, it waits for the delay of the
+<code class="docutils literal notranslate"><span class="pre">Retry-After</span></code> header, at least 5 seconds, as recommended by the
+<a class="reference external" href="https://www.mediawiki.org/wiki/Manual:Maxlag_parameter">maxlag manual</a>, then tries again. MediaWiki sends
+<code class="docutils literal notranslate"><span class="pre">max(maxlag,</span> <span class="pre">5)</span></code>: 5 seconds with the default <code class="docutils literal notranslate"><span class="pre">maxlag=5</span></code>. The reported lag is only logged. The wait used to be the lag
+multiplied by the number of tries, up to <code class="docutils literal notranslate"><span class="pre">retry_after</span></code> seconds, so after a few refusals a call waited <code class="docutils literal notranslate"><span class="pre">retry_after</span></code>
+seconds per try. It could miss the moments when the instance accepts the request again: on Wikidata, the lag of the
+query service can go from about 175 to under 5 for a minute and straight back.</p></li>
+<li><p><strong>A request refused for maxlag waits as long as the lag lasts</strong>: maxlag no longer counts in <code class="docutils literal notranslate"><span class="pre">max_retries</span></code>, and the
+waits have no time limit by default. With the default <code class="docutils literal notranslate"><span class="pre">max_retries</span></code> (20) and <code class="docutils literal notranslate"><span class="pre">retry_after</span></code> (60), a call used to give
+up after about 15 minutes of lag, while the lag of the Wikidata query service can last for hours, with a minute under
+5 only every hour or so. To give up sooner, set <code class="docutils literal notranslate"><span class="pre">wbi_config['MAXLAG_MAX_TIME']</span></code> to a number of seconds: once the
+waits of a call would go past it, a <code class="docutils literal notranslate"><span class="pre">MaxRetriesReachedException</span></code> is raised, chained to the maxlag <code class="docutils literal notranslate"><span class="pre">MWApiError</span></code>. If
+you raised <code class="docutils literal notranslate"><span class="pre">max_retries</span></code> to wait longer for the lag, you no longer need to.</p></li>
+<li><p><strong>maxlag is logged less often</strong>: the first refusal of a call is logged as a warning, then once every 5 minutes
+while the lag lasts. The other refusals are logged at the debug level.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">retry_after</span></code> no longer applies to maxlag</strong>: it only caps the waits after a failure (1, 2, 4… seconds) and is the
+wait when the instance doesn’t give one (rate limiting without <code class="docutils literal notranslate"><span class="pre">Retry-After</span></code>, read-only mode).</p></li>
+</ul>
+</section>
 <section id="breaking-changes-in-v0-15">
 <span id="breaking-changes-in-v015"></span><h2>Breaking changes in v0.15<a class="headerlink" href="#breaking-changes-in-v0-15" title="Link to this heading">#</a></h2>
-<p>v0.15 is the last release before 1.0, which freezes the public API under semantic versioning. It gathers the
+<p>v0.15 is the main breaking release before 1.0, which freezes the public API under semantic versioning. It gathers the
 changes of the API and of the behavior that have to happen before the freeze. Where a transition is possible, the
 old behavior is kept in v0.15 with a <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> and removed in 1.0.</p>
 <ul>
@@ -739,6 +764,7 @@ entities (in addition to Item).</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#breaking-changes-in-v0-16">Breaking changes in v0.16</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#breaking-changes-in-v0-15">Breaking changes in v0.15</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-in-v0-15-removed-in-1-0">Deprecated in v0.15, removed in 1.0</a></li>
 </ul>
