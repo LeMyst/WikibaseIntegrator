@@ -8,14 +8,25 @@ says what can change in which release.
 v0.16 changes how the library uses maxlag, before 1.0 freezes the public API. What v0.15 deprecated still works,
 and is removed in 1.0.
 
+- **The reads are sent with `maxlag=30`, and the lightweight requests without maxlag** (`mediawiki_api_call_helper()`,
+  so every read and write of the library), like Pywikibot 11.8. When the call doesn't give one, the `maxlag` sent is:
+    - `wbi_config['MAXLAG_WRITE']` (5) for a write, as before;
+    - `wbi_config['MAXLAG_READ']` (30) for a read, one of the `READ_ONLY_ACTIONS` of `wbi_helpers` (e.g.
+      `wbgetentities`, `wbsearchentities` or a query), instead of 5. On Wikidata, the lag includes the lag of the query
+      service, which reads don't add to: reads were refused as soon as it went over 5 minutes;
+    - none for a query with only meta modules (e.g. `siteinfo` or `tokens`), `paraminfo` and `help`, served from memory
+      or cache. `check_wikibase()` is no longer refused while the instance is lagged.
+
+  A `maxlag` given to a call still applies to it, whatever the request. To send `maxlag=5` with the reads again, set
+  `wbi_config['MAXLAG_READ'] = 5`.
 - **A request refused for maxlag waits for the `Retry-After` delay** (`mediawiki_api_call()` and
   `mediawiki_api_call_helper()`, so every read and write): after each refusal, it waits for the delay of the
   `Retry-After` header, at least 5 seconds, as recommended by the
   [maxlag manual](https://www.mediawiki.org/wiki/Manual:Maxlag_parameter), then tries again. MediaWiki sends
-  `max(maxlag, 5)`: 5 seconds with the default `maxlag=5`. The reported lag is only logged. The wait used to be the lag
-  multiplied by the number of tries, up to `retry_after` seconds, so after a few refusals a call waited `retry_after`
-  seconds per try. It could miss the moments when the instance accepts the request again: on Wikidata, the lag of the
-  query service can go from about 175 to under 5 for a minute and straight back.
+  `max(maxlag, 5)`: with the default values, 5 seconds for a write and 30 seconds for a read. The reported lag is only
+  logged. The wait used to be the lag multiplied by the number of tries, up to `retry_after` seconds, so after a few
+  refusals a call waited `retry_after` seconds per try. It could miss the moments when the instance accepts the request
+  again: on Wikidata, the lag of the query service can go from about 175 to under 5 for a minute and straight back.
 - **A request refused for maxlag waits as long as the lag lasts**: maxlag no longer counts in `max_retries`, and the
   waits have no time limit by default. With the default `max_retries` (20) and `retry_after` (60), a call used to give
   up after about 15 minutes of lag, while the lag of the Wikidata query service can last for hours, with a minute under

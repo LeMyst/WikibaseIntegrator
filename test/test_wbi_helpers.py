@@ -633,7 +633,7 @@ class TestRequestDataNotMutated:
         # The copy sent over the wire still gets the automatic parameters
         assert wikibase.last_request['token'] == login.edit_token
         assert wikibase.last_request['assert'] == 'bot'
-        assert wikibase.last_request['maxlag'] == '5'
+        assert wikibase.last_request['maxlag'] == '30'  # A read
         assert wikibase.last_request['format'] == 'json'
 
     def test_api_call_does_not_mutate_caller_data(self, requests_mock):
@@ -854,8 +854,9 @@ class TestCheckWikibase:
         assert 'wikibase-lexeme' in result.datatypes
         assert result.sparql_available is True
         assert not result.problems
-        # Two API requests: siteinfo and paraminfo
+        # Two API requests: siteinfo and paraminfo, without maxlag (not refused while the instance is lagged)
         assert [request.get('action') for request in wikibase.requests] == ['query', 'paraminfo']
+        assert all('maxlag' not in request for request in wikibase.requests)
 
         report = str(result)
         assert 'Lexemes: yes, MediaInfo: no, Search (WikibaseCirrusSearch): yes' in report
