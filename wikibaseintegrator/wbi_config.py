@@ -4,11 +4,12 @@ Options can be changed at run time. See test/test_wbi_backoff.py for usage examp
 
 Options::
 
-    BACKOFF_MAX_TRIES: maximum number of tries of a SPARQL query or a login failing with a transient error (see wbi_backoff).
+    BACKOFF_MAX_TRIES: maximum number of tries of a SPARQL query, a login or a MediaWiki API call failing with a transient error
+                       (see wbi_backoff and wbi_helpers.mediawiki_api_call()).
                        Default: 5
                        Set to None to retry indefinitely, or to 1 to disable the retries
     BACKOFF_MAX_VALUE: maximum number of seconds to wait before retrying. The wait doubles after each try (1, 2, 4... seconds)
-                       up to this number. Also caps the delay asked by the SPARQL endpoint with an HTTP 429 response.
+                       up to this number. Also caps the delays asked with a Retry-After header (HTTP 429, rate limiting, maxlag).
                        Default: 3600 (one hour)
     MAXLAG_MAX_TIME:   maximum number of seconds a MediaWiki API call waits in all for the lag of the instance, when it is
                        refused because of the maxlag parameter. After each refusal, the call waits for the delay of the

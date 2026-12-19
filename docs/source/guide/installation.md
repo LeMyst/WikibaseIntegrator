@@ -153,6 +153,50 @@ The edits are not atomic: if one of them fails, the previous ones are kept, and 
 on which entity. Writing the entity again sends the remaining statements. A single statement, or the data without its
 statements, larger than the limit raises a `ValueError` before anything is written.
 
+### Lag and retries
+
+The calls to the MediaWiki API (the reads, the writes and the functions of `wbi_helpers`) are tried again when the
+instance asks to wait, or when they fail for a reason that may not last.
+
+**maxlag**: the reads and the writes are sent with the
+[maxlag parameter](https://www.mediawiki.org/wiki/Manual:Maxlag_parameter): the instance refuses a request while it is
+lagged by more than that many seconds. By default, a write is sent with `maxlag=5` (`wbi_config['MAXLAG_WRITE']`), the
+value recommended for the Wikimedia wikis, and a read (e.g. `wbgetentities`, `wbsearchentities` or a query) with
+`maxlag=30` (`wbi_config['MAXLAG_READ']`), like Pywikibot. A query with only meta modules (e.g. `siteinfo` or
+`tokens`), `paraminfo` and `help` are sent without maxlag. The `maxlag` argument of `mediawiki_api_call_helper()`
+overrides these values for a call, and `0` sends none.
+
+After each refusal, the request waits for the delay of the `Retry-After` header, `max(maxlag, 5)` seconds: 5 seconds
+for a write and 30 seconds for a read with the default values. It waits as long as the lag lasts: on Wikidata, the lag
+of the query service can last for hours, with a minute under the limit from time to time. These tries don't count in
+`max_retries`. Set `wbi_config['MAXLAG_MAX_TIME']` to a number of seconds to give up sooner: a
+`MaxRetriesReachedException` is raised once the waits of a call would go past it. The first refusal of a call is logged
+as a warning, then once every 5 minutes, the others at the debug level.
+
+```python
+from wikibaseintegrator.wbi_config import config as wbi_config
+
+wbi_config['MAXLAG_MAX_TIME'] = 3600  # give up a call after an hour of lag
+wbi_config['MAXLAG_READ'] = 5  # send the reads with maxlag=5, like the writes
+```
+
+**Rate limiting and read-only mode**: a request refused because of rate limiting (an HTTP 429 or a rate limiting error
+of MediaWiki) waits for the delay of the `Retry-After` header, or `retry_after` seconds (60 by default) without one. A
+request refused because the instance is in read-only mode waits `retry_after` seconds. These tries count in
+`max_retries` (20 by default): a `MaxRetriesReachedException` is raised after that many tries.
+
+**Failures**: a request failing with a connection error, an HTTP 500, 502, 503 or 504 error, or a read timeout of a
+read, is tried at most `wbi_config['BACKOFF_MAX_TRIES']` times (5 by default), waiting 1, 2, 4... seconds, at most
+`retry_after` seconds. A read timeout of a write is raised at once: the edit may have been saved. The SPARQL queries and
+the logins failing with a transient error are tried up to `BACKOFF_MAX_TRIES` times too, waiting 1, 2, 4... seconds up
+to `wbi_config['BACKOFF_MAX_VALUE']` (see `wbi_backoff`).
+
+`max_retries` and `retry_after` are arguments of `write()`, `get()` and `mediawiki_api_call_helper()`:
+
+```python
+item.write(max_retries=100, retry_after=30)
+```
+
 ### Wikimedia Foundation User-Agent policy
 
 If you interact with a Wikibase instance hosted by the Wikimedia Foundation (like Wikidata, Wikimedia Commons, etc.),
