@@ -604,6 +604,43 @@ then the remaining statements. Keep a margin under the limit of the instance for
 on which entity. Writing the entity again sends the remaining statements. A single statement, or the data without its
 statements, larger than the limit raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> before anything is written.</p>
 </section>
+<section id="lag-and-retries">
+<h3>Lag and retries<a class="headerlink" href="#lag-and-retries" title="Link to this heading">#</a></h3>
+<p>The calls to the MediaWiki API (the reads, the writes and the functions of <code class="docutils literal notranslate"><span class="pre">wbi_helpers</span></code>) are tried again when the
+instance asks to wait, or when they fail for a reason that may not last.</p>
+<p><strong>maxlag</strong>: the reads and the writes are sent with the
+<a class="reference external" href="https://www.mediawiki.org/wiki/Manual:Maxlag_parameter">maxlag parameter</a>: the instance refuses a request while it is
+lagged by more than that many seconds. By default, a write is sent with <code class="docutils literal notranslate"><span class="pre">maxlag=5</span></code> (<code class="docutils literal notranslate"><span class="pre">wbi_config['MAXLAG_WRITE']</span></code>), the
+value recommended for the Wikimedia wikis, and a read (e.g. <code class="docutils literal notranslate"><span class="pre">wbgetentities</span></code>, <code class="docutils literal notranslate"><span class="pre">wbsearchentities</span></code> or a query) with
+<code class="docutils literal notranslate"><span class="pre">maxlag=30</span></code> (<code class="docutils literal notranslate"><span class="pre">wbi_config['MAXLAG_READ']</span></code>), like Pywikibot. A query with only meta modules (e.g. <code class="docutils literal notranslate"><span class="pre">siteinfo</span></code> or
+<code class="docutils literal notranslate"><span class="pre">tokens</span></code>), <code class="docutils literal notranslate"><span class="pre">paraminfo</span></code> and <code class="docutils literal notranslate"><span class="pre">help</span></code> are sent without maxlag. The <code class="docutils literal notranslate"><span class="pre">maxlag</span></code> argument of <code class="docutils literal notranslate"><span class="pre">mediawiki_api_call_helper()</span></code>
+overrides these values for a call, and <code class="docutils literal notranslate"><span class="pre">0</span></code> sends none.</p>
+<p>After each refusal, the request waits for the delay of the <code class="docutils literal notranslate"><span class="pre">Retry-After</span></code> header, <code class="docutils literal notranslate"><span class="pre">max(maxlag,</span> <span class="pre">5)</span></code> seconds: 5 seconds
+for a write and 30 seconds for a read with the default values. It waits as long as the lag lasts: on Wikidata, the lag
+of the query service can last for hours, with a minute under the limit from time to time. These tries don’t count in
+<code class="docutils literal notranslate"><span class="pre">max_retries</span></code>. Set <code class="docutils literal notranslate"><span class="pre">wbi_config['MAXLAG_MAX_TIME']</span></code> to a number of seconds to give up sooner: a
+<code class="docutils literal notranslate"><span class="pre">MaxRetriesReachedException</span></code> is raised once the waits of a call would go past it. The first refusal of a call is logged
+as a warning, then once every 5 minutes, the others at the debug level.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">wikibaseintegrator.wbi_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">config</span> <span class="k">as</span> <span class="n">wbi_config</span>
+
+<span class="n">wbi_config</span><span class="p">[</span><span class="s1">'MAXLAG_MAX_TIME'</span><span class="p">]</span> <span class="o">=</span> <span class="mi">3600</span>  <span class="c1"># give up a call after an hour of lag</span>
+<span class="n">wbi_config</span><span class="p">[</span><span class="s1">'MAXLAG_READ'</span><span class="p">]</span> <span class="o">=</span> <span class="mi">5</span>  <span class="c1"># send the reads with maxlag=5, like the writes</span>
+</pre></div>
+</div>
+<p><strong>Rate limiting and read-only mode</strong>: a request refused because of rate limiting (an HTTP 429 or a rate limiting error
+of MediaWiki) waits for the delay of the <code class="docutils literal notranslate"><span class="pre">Retry-After</span></code> header, or <code class="docutils literal notranslate"><span class="pre">retry_after</span></code> seconds (60 by default) without one. A
+request refused because the instance is in read-only mode waits <code class="docutils literal notranslate"><span class="pre">retry_after</span></code> seconds. These tries count in
+<code class="docutils literal notranslate"><span class="pre">max_retries</span></code> (20 by default): a <code class="docutils literal notranslate"><span class="pre">MaxRetriesReachedException</span></code> is raised after that many tries.</p>
+<p><strong>Failures</strong>: a request failing with a connection error, an HTTP 500, 502, 503 or 504 error, or a read timeout of a
+read, is tried at most <code class="docutils literal notranslate"><span class="pre">wbi_config['BACKOFF_MAX_TRIES']</span></code> times (5 by default), waiting 1, 2, 4… seconds, at most
+<code class="docutils literal notranslate"><span class="pre">retry_after</span></code> seconds. A read timeout of a write is raised at once: the edit may have been saved. The SPARQL queries and
+the logins failing with a transient error are tried up to <code class="docutils literal notranslate"><span class="pre">BACKOFF_MAX_TRIES</span></code> times too, waiting 1, 2, 4… seconds up
+to <code class="docutils literal notranslate"><span class="pre">wbi_config['BACKOFF_MAX_VALUE']</span></code> (see <code class="docutils literal notranslate"><span class="pre">wbi_backoff</span></code>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">max_retries</span></code> and <code class="docutils literal notranslate"><span class="pre">retry_after</span></code> are arguments of <code class="docutils literal notranslate"><span class="pre">write()</span></code>, <code class="docutils literal notranslate"><span class="pre">get()</span></code> and <code class="docutils literal notranslate"><span class="pre">mediawiki_api_call_helper()</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">item</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">max_retries</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">retry_after</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
 <section id="wikimedia-foundation-user-agent-policy">
 <h3>Wikimedia Foundation User-Agent policy<a class="headerlink" href="#wikimedia-foundation-user-agent-policy" title="Link to this heading">#</a></h3>
 <p>If you interact with a Wikibase instance hosted by the Wikimedia Foundation (like Wikidata, Wikimedia Commons, etc.),
@@ -682,6 +719,7 @@ of the Wikimedia Meta-Wiki.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#from-the-manifest-of-the-instance">From the manifest of the instance</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#several-instances-in-one-process">Several instances in one process</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#request-size-limit">Request size limit</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#lag-and-retries">Lag and retries</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#wikimedia-foundation-user-agent-policy">Wikimedia Foundation User-Agent policy</a></li>
 </ul>
 </li>

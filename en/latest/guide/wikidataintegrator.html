@@ -880,7 +880,9 @@ EditGroups…): see <a class="reference internal" href="helpers.html"><span clas
 <li><p><code class="docutils literal notranslate"><span class="pre">CONCEPT_BASE_URI</span></code> is gone: the concept URIs are built from <code class="docutils literal notranslate"><span class="pre">WIKIBASE_URL</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">MAXLAG</span></code> becomes <code class="docutils literal notranslate"><span class="pre">MAXLAG_WRITE</span></code> (5 by default), with <code class="docutils literal notranslate"><span class="pre">MAXLAG_READ</span></code> (30 by default) for the reads. The <code class="docutils literal notranslate"><span class="pre">maxlag</span></code>
 argument of the API calls (<code class="docutils literal notranslate"><span class="pre">mediawiki_api_call_helper(...,</span> <span class="pre">maxlag=5)</span></code>) overrides them for a call.</p></li>
-<li><p>The retries: <code class="docutils literal notranslate"><span class="pre">write()</span></code> and the API calls retry 20 times by default (<code class="docutils literal notranslate"><span class="pre">max_retries</span></code>), instead of 1000.</p></li>
+<li><p>The retries: <code class="docutils literal notranslate"><span class="pre">write()</span></code> and the API calls retry 20 times by default (<code class="docutils literal notranslate"><span class="pre">max_retries</span></code>), instead of 1000. The refusals
+for maxlag don’t count: a request refused for maxlag waits as long as the lag lasts, see
+<a class="reference internal" href="installation.html#lag-and-retries"><span class="std std-ref">Lag and retries</span></a>.</p></li>
 </ul>
 </section>
 <section id="without-an-equivalent">
