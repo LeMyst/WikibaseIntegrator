@@ -26,24 +26,24 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx_autodoc_typehints.css?v=057ac668" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'changelog';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.24.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://lemyst.github.io/WikibaseIntegrator/en/latest/_static/switcher.json';
         DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'stable';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15.0" />
+  <meta name="docsearch:version" content="0.16.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -451,6 +451,50 @@
                   
   <section id="changelog">
 <span id="id1"></span><h1>Changelog<a class="headerlink" href="#changelog" title="Link to this heading">#</a></h1>
+<section id="release-0-16-0">
+<h2>v0.16.0<a class="headerlink" href="#release-0-16-0" title="Link to this heading">#</a></h2>
+<p><em>Released on 2026-12-19 - <a class="reference external" href="https://github.com/LeMyst/WikibaseIntegrator/releases/tag/v0.16.0">GitHub</a> - <a class="reference external" href="https://pypi.org/project/wikibaseintegrator/0.16.0/">PyPI</a></em></p>
+<!-- Release notes generated using configuration in .github/release.yml at 12332d36dd5cb9a1cf37dbe37aa1b4adb8e80217 -->
+<section id="what-s-changed">
+<h3>What’s Changed<a class="headerlink" href="#what-s-changed" title="Link to this heading">#</a></h3>
+<section id="breaking-changes">
+<h4>Breaking changes<a class="headerlink" href="#breaking-changes" title="Link to this heading">#</a></h4>
+<ul class="simple">
+<li><p>Wait for the Retry-After delay on maxlag, as long as the lag lasts by &#64;LeMyst in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1251">LeMyst/WikibaseIntegrator#1251</a></p></li>
+<li><p>Send maxlag=30 with the reads, and no maxlag with the lightweight requests by &#64;LeMyst in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1252">LeMyst/WikibaseIntegrator#1252</a></p></li>
+</ul>
+</section>
+<section id="dependencies">
+<h4>Dependencies<a class="headerlink" href="#dependencies" title="Link to this heading">#</a></h4>
+<ul class="simple">
+<li><p>Bump sphinx-github-changelog from 2.3.0 to 2.3.1 by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1236">LeMyst/WikibaseIntegrator#1236</a></p></li>
+<li><p>Bump the codeql-action group with 3 updates by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1234">LeMyst/WikibaseIntegrator#1234</a></p></li>
+<li><p>Bump soupsieve from 4.1.1 to 4.1.2 by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1235">LeMyst/WikibaseIntegrator#1235</a></p></li>
+<li><p>Bump soupsieve from 4.1.2 to 4.1.3 by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1237">LeMyst/WikibaseIntegrator#1237</a></p></li>
+<li><p>Bump the codeql-action group with 3 updates by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1238">LeMyst/WikibaseIntegrator#1238</a></p></li>
+<li><p>Bump pylint from 4.1.4 to 4.1.5 by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1239">LeMyst/WikibaseIntegrator#1239</a></p></li>
+<li><p>Bump soupsieve from 4.1.3 to 4.1.4 by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1240">LeMyst/WikibaseIntegrator#1240</a></p></li>
+<li><p>Bump jupyterlab from 4.6.6 to 4.6.7 by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1241">LeMyst/WikibaseIntegrator#1241</a></p></li>
+<li><p>Group the Dependabot version and security updates by &#64;LeMyst in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1242">LeMyst/WikibaseIntegrator#1242</a></p></li>
+<li><p>Bump pydata-sphinx-theme from 0.24.0 to 0.25.0 in the python-packages group by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1243">LeMyst/WikibaseIntegrator#1243</a></p></li>
+<li><p>Bump the codeql-action group with 3 updates by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1244">LeMyst/WikibaseIntegrator#1244</a></p></li>
+<li><p>Bump the python-packages group with 2 updates by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1245">LeMyst/WikibaseIntegrator#1245</a></p></li>
+<li><p>Bump soupsieve from 4.1.4 to 4.1.5 in the python-packages group by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1246">LeMyst/WikibaseIntegrator#1246</a></p></li>
+<li><p>Bump the codeql-action group with 3 updates by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1248">LeMyst/WikibaseIntegrator#1248</a></p></li>
+<li><p>Bump peter-evans/create-pull-request from 8.1.3 to 8.1.4 in the github-actions group by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1249">LeMyst/WikibaseIntegrator#1249</a></p></li>
+<li><p>Bump jupyterlab from 4.6.7 to 4.7.0 in the python-packages group by &#64;dependabot[bot] in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1250">LeMyst/WikibaseIntegrator#1250</a></p></li>
+</ul>
+</section>
+<section id="other-changes">
+<h4>Other changes<a class="headerlink" href="#other-changes" title="Link to this heading">#</a></h4>
+<ul class="simple">
+<li><p>Bump version to 0.15.1.dev0 by &#64;LeMyst in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1233">LeMyst/WikibaseIntegrator#1233</a></p></li>
+<li><p>Release 0.16.0 by &#64;LeMyst in <a class="github reference external" href="https://github.com/LeMyst/WikibaseIntegrator/pull/1253">LeMyst/WikibaseIntegrator#1253</a></p></li>
+</ul>
+<p><strong>Full Changelog</strong>: <a class="reference external" href="https://github.com/LeMyst/WikibaseIntegrator/compare/v0.15.0...v0.16.0">https://github.com/LeMyst/WikibaseIntegrator/compare/v0.15.0…v0.16.0</a></p>
+</section>
+</section>
+</section>
 <section id="release-0-15-0">
 <h2>v0.15.0<a class="headerlink" href="#release-0-15-0" title="Link to this heading">#</a></h2>
 <p><em>Released on 2026-11-20 - <a class="reference external" href="https://github.com/LeMyst/WikibaseIntegrator/releases/tag/v0.15.0">GitHub</a> - <a class="reference external" href="https://pypi.org/project/wikibaseintegrator/0.15.0/">PyPI</a></em></p>
@@ -1788,6 +1832,15 @@
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#release-0-16-0">v0.16.0</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#what-s-changed">What’s Changed</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#breaking-changes">Breaking changes</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dependencies">Dependencies</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#other-changes">Other changes</a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#release-0-15-0">v0.15.0</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#what-s-changed">What’s Changed</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#breaking-changes">Breaking changes</a></li>
@@ -2034,8 +2087,8 @@
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -2068,7 +2121,7 @@
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
 </p></div>
       
     </div>
