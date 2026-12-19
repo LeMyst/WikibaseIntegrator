@@ -3,7 +3,10 @@
 The breaking changes of each release, and the code to change. The [versioning and deprecation policy](versioning.md)
 says what can change in which release.
 
-## Breaking changes in v1.0
+## Breaking changes in v0.16
+
+v0.16 changes how the library uses maxlag, before 1.0 freezes the public API. What v0.15 deprecated still works,
+and is removed in 1.0.
 
 - **The reads are sent with `maxlag=30`, and the lightweight requests without maxlag** (`mediawiki_api_call_helper()`,
   so every read and write of the library), like Pywikibot 11.8. When the call doesn't give one, the `maxlag` sent is:
@@ -19,7 +22,7 @@ says what can change in which release.
 
 ## Breaking changes in v0.15
 
-v0.15 is the last release before 1.0, which freezes the public API under semantic versioning. It gathers the
+v0.15 is the main breaking release before 1.0, which freezes the public API under semantic versioning. It gathers the
 changes of the API and of the behavior that have to happen before the freeze. Where a transition is possible, the
 old behavior is kept in v0.15 with a `DeprecationWarning` and removed in 1.0.
 
