@@ -243,7 +243,9 @@ EditGroups...): see [Helpers](helpers.md).
 * `CONCEPT_BASE_URI` is gone: the concept URIs are built from `WIKIBASE_URL`.
 * `MAXLAG` becomes `MAXLAG_WRITE` (5 by default), with `MAXLAG_READ` (30 by default) for the reads. The `maxlag`
   argument of the API calls (`mediawiki_api_call_helper(..., maxlag=5)`) overrides them for a call.
-* The retries: `write()` and the API calls retry 20 times by default (`max_retries`), instead of 1000.
+* The retries: `write()` and the API calls retry 20 times by default (`max_retries`), instead of 1000. The refusals
+  for maxlag don't count: a request refused for maxlag waits as long as the lag lasts, see
+  [Lag and retries](installation.md#lag-and-retries).
 
 ## Without an equivalent
 
