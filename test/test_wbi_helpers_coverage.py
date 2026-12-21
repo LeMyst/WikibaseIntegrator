@@ -293,7 +293,7 @@ class TestLexemeHelpers:
 
         assert not wikibase.requests
 
-    @pytest.mark.parametrize('function', [lexeme_edit_form, lexeme_edit_sense])
+    @pytest.mark.parametrize('function', (lexeme_edit_form, lexeme_edit_sense))
     def test_edit_invalid_id(self, wikibase, function):
         with pytest.raises(ValueError, match='Invalid'):
             function('L5', data={})
