@@ -13,8 +13,9 @@ Options::
                        Default: 3600 (one hour)
     MAXLAG_MAX_TIME:   maximum number of seconds a MediaWiki API call waits in all for the lag of the instance, when it is
                        refused because of the maxlag parameter. After each refusal, the call waits for the delay of the
-                       Retry-After header (at least 5 seconds), without growing, and raises a MaxRetriesReachedException
-                       once the next wait would go past this limit. These tries are not counted in max_retries.
+                       Retry-After header (at least 5 seconds, or 30 for the lag of the Wikidata query service), without
+                       growing, and raises a MaxRetriesReachedException once the next wait would go past this limit. These
+                       tries are not counted in max_retries.
                        Default: None (wait as long as the lag lasts: on Wikidata, it can last for hours)
                        Set to a number of seconds to give up sooner, or to 0 to raise at the first refusal
     USER_AGENT:        Complementary user agent string used for http requests. Both to Wikibase api, query service and others.

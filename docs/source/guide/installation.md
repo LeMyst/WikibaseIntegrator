@@ -167,11 +167,16 @@ value recommended for the Wikimedia wikis, and a read (e.g. `wbgetentities`, `wb
 overrides these values for a call, and `0` sends none.
 
 After each refusal, the request waits for the delay of the `Retry-After` header, `max(maxlag, 5)` seconds: 5 seconds
-for a write and 30 seconds for a read with the default values. It waits as long as the lag lasts: on Wikidata, the lag
-of the query service can last for hours, with a minute under the limit from time to time. These tries don't count in
-`max_retries`. Set `wbi_config['MAXLAG_MAX_TIME']` to a number of seconds to give up sooner: a
-`MaxRetriesReachedException` is raised once the waits of a call would go past it. The first refusal of a call is logged
-as a warning, then once every 5 minutes, the others at the debug level.
+for a write and 30 seconds for a read with the default values. When the lag is the one of the Wikidata query service,
+the request waits for at least 30 seconds: Wikidata computes this lag once a minute, so trying again sooner mostly gets
+the same answer. The maxlag manual gives no delay for this lag, 30 seconds is the choice of the library: it's short
+enough to notice the times when Wikidata accepts the edits for only a minute.
+
+The request waits as long as the lag lasts: on Wikidata, the lag of the query service can last for hours, with a minute
+under the limit from time to time. These tries don't count in `max_retries`. Set `wbi_config['MAXLAG_MAX_TIME']` to a
+number of seconds to give up sooner: a `MaxRetriesReachedException` is raised once the waits of a call would go past it,
+so at the first refusal if the first wait is already longer. The first refusal of a call is logged as a warning, then
+once every 5 minutes, the others at the debug level.
 
 ```python
 from wikibaseintegrator.wbi_config import config as wbi_config

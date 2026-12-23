@@ -3,6 +3,18 @@
 The breaking changes of each release, and the code to change. The [versioning and deprecation policy](versioning.md)
 says what can change in which release.
 
+## Breaking changes in v0.17
+
+- **A request refused because of the lag of the Wikidata query service waits for at least 30 seconds**
+  (`mediawiki_api_call()` and `mediawiki_api_call_helper()`, so every read and write), instead of the 5 seconds of the
+  `Retry-After` header for a write. Wikidata computes this lag once a minute, so a write got the same answer about 12
+  times before it could change. A write is now tried about twice for each value of the lag, and notices that Wikidata
+  accepts the edits again after 15 seconds on average, 30 at most, instead of 2 or 3. The waits for the other lags (e.g.
+  the replication of the databases) don't change, nor do the ones of the reads sent with the default `maxlag=30`.
+
+  With `wbi_config['MAXLAG_MAX_TIME']` set to less than 30, a write refused because of this lag raises a
+  `MaxRetriesReachedException` at the first refusal.
+
 ## Breaking changes in v0.16
 
 v0.16 changes how the library uses maxlag, before 1.0 freezes the public API. What v0.15 deprecated still works,
